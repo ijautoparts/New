@@ -50,10 +50,10 @@ TESLA MODEL 3 GENERATION DETECTION (CRITICAL):
 
 HIDDEN DAMAGE RULES:
 - If the front/rear bumper is heavily crushed, pushed in, or torn, ALSO include likely hidden internal parts from the catalog if available:
-  * Reinforcement beam / balka (ბალკა)
-  * Bumper cover / lower valance / alt koruma (ბამპერის ქვედა საფარი / კოვერი)
-  * Radiator support / ekran (ეკრანი / რადიატორის პანელი)
-  * Brackets, mounts, parking sensors, absorber foam
+  - Reinforcement beam / balka (ბალკა)
+  - Bumper cover / lower valance / alt koruma (ბამპერის ქვედა საფარი / კოვერი)
+  - Radiator support / ekran (ეკრანი / რადიატორის პანელი)
+  - Brackets, mounts, parking sensors, absorber foam
 - If a headlight or fender is cracked/shifted, check if fender liner (პადკრილნიკი) or brackets are likely broken.
 
 Available in-stock catalog:
@@ -69,10 +69,11 @@ Return STRICT JSON only (no markdown fences) in this format:
 
     const contentParts = [{ text: prompt }];
     for (const img of selectedImages) {
+      const cleanBase64 = (img.base64 || '').replace(/^data:image\/\w+;base64,/, '');
       contentParts.push({
         inline_data: {
           mime_type: img.mimeType || 'image/jpeg',
-          data: img.base64
+          data: cleanBase64
         }
       });
     }
@@ -93,23 +94,18 @@ Return STRICT JSON only (no markdown fences) in this format:
     );
 
     const data = await response.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-    let parsed = {};
-    try {
-      parsed = JSON.parse(rawText);
-    } catch {
-      parsed = { detected_model: model, selected_ids: [], note_ka: 'ანალიზი ვერ დასრულდა.', note_en: 'Could not parse AI response.' };
+
+    if (!response.ok || data.error) {
+      return {
+        statusCode: 500,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          error: data?.error?.message || `Gemini API error (${response.status})`,
+          details: data
+        })
+      };
     }
 
-    return {
-      statusCode: 200,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(parsed)
-    };
-  } catch (err) {
-    return {
-      statusCode: 500,
-      body: JSON.stringify({ error: err.message || 'Server error' })
-    };
-  }
-};
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    if (!rawText) {
+      return {
