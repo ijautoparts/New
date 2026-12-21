@@ -109,3 +109,35 @@ Return STRICT JSON only (no markdown fences) in this format:
     const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     if (!rawText) {
       return {
+        statusCode: 500,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ error: 'Gemini returned empty response', details: data })
+      };
+    }
+
+    let parsed = {};
+    try {
+      const cleaned = rawText.replace(/```json|```/g, '').trim();
+      parsed = JSON.parse(cleaned);
+    } catch {
+      parsed = {
+        detected_model: model,
+        selected_ids: [],
+        note_ka: 'ანალიზი ვერ დასრულდა.',
+        note_en: 'Could not parse AI response.',
+        raw: rawText
+      };
+    }
+
+    return {
+      statusCode: 200,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(parsed)
+    };
+  } catch (err) {
+    return {
+      statusCode: 500,
+      body: JSON.stringify({ error: err.message || 'Server error' })
+    };
+  }
+};
