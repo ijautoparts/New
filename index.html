@@ -17,7 +17,7 @@
   <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur border-b border-slate-800">
     <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
       <div onclick="resetToHome()" class="flex items-center gap-3 cursor-pointer group select-none" title="Home / მთავარი">
-        <div class="w-10 h-10 rounded-xl bg-blue-600 group-hover:bg-blue-500 flex items-center justify-center font-extrabold text-white text-lg transition">IJ</div>
+        <img src="images/logo.png" alt="IJAUTOPARTS.GE Logo" class="w-10 h-10 rounded-xl object-contain">
         <div>
           <h1 class="font-extrabold text-xl tracking-tight text-white">IJAUTOPARTS<span class="text-blue-500">.GE</span></h1>
           <p class="text-xs text-slate-400" data-i18n="subtitle">თბილისი • ლისის ტბა, ლ. კვაჭაძის #56</p>
@@ -243,7 +243,7 @@
   <script>
     const SUPABASE_URL = 'https://wkknsquqpuphvddjkewr.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_SJzPmRPx8kqr8eTXTh-UMA_PT-OBqkG';
-    const ADMIN_PASSWORD = 'ij2026';
+    const ADMIN_PASSWORD = 'Shingo!99!';
     const WHATSAPP_PHONE = '995557664680';
 
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -660,6 +660,16 @@
     }
 
     loadParts();
+    function openImageModal(src) {
+      if (!src) return;
+      document.getElementById('imgModalContent').src = src;
+      document.getElementById('imgModal').style.display = 'flex';
+    }
   </script>
+
+  <div id="imgModal" onclick="this.style.display='none'" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88); z-index:9999; justify-content:center; align-items:center; padding:16px; cursor:zoom-out;">
+    <img id="imgModalContent" style="max-width:95%; max-height:90vh; border-radius:10px; box-shadow:0 8px 32px rgba(0,0,0,0.5);">
+  </div>
+
 </body>
 </html>
