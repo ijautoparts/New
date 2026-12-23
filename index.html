@@ -406,8 +406,9 @@
         const badge = p.in_stock
           ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">${i18n[lang].inStock}</span>`
           : `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">${i18n[lang].outStock}</span>`;
+        const partName = p.name_ka && p.name_ka !== p.name_en ? `${p.name_ka} (${p.name_en})` : (p.name_ka || p.name_en);
         const waText = encodeURIComponent(
-          `გამარჯობა IJ AutoParts! მაინტერესებს: ${p.name_en} (${p.model})${p.oem ? ' | OEM: ' + p.oem : ''} - ${p.price} GEL\n\n📍 მისამართი: ${STORE_ADDRESS}\n${GOOGLE_MAPS_URL}`
+          `გამარჯობა IJ AutoParts! მაინტერესებს: ${partName} (${p.model})${p.oem ? ' | OEM: ' + p.oem : ''} - ${p.price} ₾\n\n📍 მისამართი: ${STORE_ADDRESS}\n${GOOGLE_MAPS_URL}`
         );
         const img = p.image_url || 'https://placehold.co/600x400/1e293b/94a3b8?text=IJ+AutoParts';
 
@@ -597,7 +598,13 @@
     function sendEstimateWhatsApp() {
       if (estimateCart.length === 0) return;
       const mod = lastAiNote.detectedModel || document.getElementById('estModelSelect').value;
-      const lines = estimateCart.map((p, i) => `${i + 1}. ${p.name_en} (${p.price} ₾)`).join('\n');
+      const lines = estimateCart.map((p, i) => {
+        const ka = p.name_ka || '';
+        const en = p.name_en || '';
+        const name = ka && ka !== en ? `${ka} (${en})` : (ka || en);
+        const oem = p.oem ? ` | OEM: ${p.oem}` : '';
+        return `${i + 1}. ${name}${oem} — ${p.price} ₾`;
+      }).join('\n');
       const total = estimateCart.reduce((s, p) => s + (Number(p.price) || 0), 0);
       const msg = encodeURIComponent(
         `გამარჯობა IJ AutoParts! AI შეფასების სია (${mod}):\n${lines}\n\nსულ: ${total} ₾\n\n📍 მისამართი: ${STORE_ADDRESS}\n${GOOGLE_MAPS_URL}`
