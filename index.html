@@ -256,7 +256,6 @@
     const MODEL_ORDER = [
       'Ford Fusion',
       'Tesla Model 3 (2018-2023)',
-      'Tesla Model 3',
       'Tesla Model 3 Highland (2023-2026)',
       'Tesla Model Y',
       'Ford Mustang Mach-E'
@@ -345,13 +344,9 @@
       }
     };
 
+    // Logo tıklandığında tam sayfa yenileme (F5) ve sıfırlama
     function resetToHome() {
-      document.getElementById('searchInput').value = '';
-      document.getElementById('modelFilter').value = 'ALL';
-      document.getElementById('stockFilter').value = 'ALL';
-      switchTab('catalog');
-      renderParts();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.location.href = window.location.pathname;
     }
 
     function toggleLang() {
@@ -395,7 +390,8 @@
       const filtered = allParts
         .filter(p => {
           const matchQ = (p.name_en + ' ' + p.name_ka + ' ' + (p.oem || '')).toLowerCase().includes(q);
-          const matchM = mod === 'ALL' || p.model === mod || (mod.startsWith('Tesla Model 3') && p.model === 'Tesla Model 3');
+          // Her model sadece kendi tam eşleşen parçalarını gösterir
+          const matchM = mod === 'ALL' || p.model === mod;
           const matchS = stk === 'ALL' || (stk === 'IN' && p.in_stock) || (stk === 'OUT' && !p.in_stock);
           return matchQ && matchM && matchS;
         })
@@ -487,7 +483,8 @@
     function populateAddPartSelect() {
       const mod = document.getElementById('estModelSelect').value;
       const sel = document.getElementById('estAddSelect');
-      const list = allParts.filter(p => p.model === mod || (mod.startsWith('Tesla Model 3') && p.model === 'Tesla Model 3'));
+      // Her model sadece kendi parçalarını listeler
+      const list = allParts.filter(p => p.model === mod);
       const finalList = list.length ? list : allParts;
       sel.innerHTML = finalList.map(p => {
         const title = lang === 'ka' ? p.name_ka : p.name_en;
