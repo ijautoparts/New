@@ -1,17 +1,45 @@
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Content-Type': 'application/json'
+};
+
 exports.handler = async (event) => {
+  // Tarayıcı CORS ön kontrolü (preflight)
+  if (event.httpMethod === 'OPTIONS') {
+    return {
+      statusCode: 204,
+      headers: CORS_HEADERS,
+      body: ''
+    };
+  }
+
   if (event.httpMethod !== 'POST') {
-    return { statusCode: 405, body: JSON.stringify({ error: 'Method Not Allowed' }) };
+    return {
+      statusCode: 405,
+      headers: CORS_HEADERS,
+      body: JSON.stringify({ error: 'Method Not Allowed' })
+    };
   }
 
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
-      return { statusCode: 500, body: JSON.stringify({ error: 'GEMINI_API_KEY is not configured in Netlify' }) };
+      return {
+        statusCode: 500,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({ error: 'GEMINI_API_KEY is not configured in Netlify' })
+      };
     }
 
     const { images, model, zone, vin, parts } = JSON.parse(event.body || '{}');
     if (!Array.isArray(images) || images.length === 0) {
-      return { statusCode: 400, body: JSON.stringify({ error: 'At least one photo is required' }) };
+      return {
+        statusCode: 400,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({ error: 'At least one photo is required' })
+      };
     }
 
     const selectedImages = images.slice(0, 3);
@@ -98,7 +126,7 @@ Return STRICT JSON only (no markdown fences) in this format:
     if (!response.ok || data.error) {
       return {
         statusCode: 500,
-        headers: { 'Content-Type': 'application/json' },
+        headers: CORS_HEADERS,
         body: JSON.stringify({
           error: data?.error?.message || `Gemini API error (${response.status})`,
           details: data
@@ -110,7 +138,7 @@ Return STRICT JSON only (no markdown fences) in this format:
     if (!rawText) {
       return {
         statusCode: 500,
-        headers: { 'Content-Type': 'application/json' },
+        headers: CORS_HEADERS,
         body: JSON.stringify({ error: 'Gemini returned empty response', details: data })
       };
     }
@@ -131,12 +159,13 @@ Return STRICT JSON only (no markdown fences) in this format:
 
     return {
       statusCode: 200,
-      headers: { 'Content-Type': 'application/json' },
+      headers: CORS_HEADERS,
       body: JSON.stringify(parsed)
     };
   } catch (err) {
     return {
       statusCode: 500,
+      headers: CORS_HEADERS,
       body: JSON.stringify({ error: err.message || 'Server error' })
     };
   }
