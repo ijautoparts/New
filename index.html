@@ -506,7 +506,7 @@
       const vin = document.getElementById('estVinInput').value.trim();
 
       try {
-        const res = await fetch('/.netlify/functions/estimate', {
+        const res = await fetch('https://ijautoparts.netlify.app/.netlify/functions/estimate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
