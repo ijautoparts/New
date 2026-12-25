@@ -701,7 +701,8 @@
         const waText = encodeURIComponent(
           `გამარჯობა, მსურს ნაწილის შეკვეთა:\n` +
           `ნაწილი: ${p.name_ka || p.name_en || ''}\n` +
-          `OEM: ${oem || '-'}`
+          `OEM: ${oem || '-'}\n` +
+          `ფასი: ${p.price || 0} ₾`
         );
 
         const imgBlock = imgUrl
