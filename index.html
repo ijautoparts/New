@@ -38,6 +38,38 @@
   }
   </script>
 
+  <!-- Google'da Modeller & Ana Parça Kategorileri için Görünmez SEO Verisi -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "AutoPartsStore",
+    "name": "IJ Autoparts & Autoservice",
+    "url": "https://ijautoparts.ge/",
+    "telephone": "+995557664680",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Leo Kvachadze Street #56, near Lisi Lake",
+      "addressLocality": "Tbilisi",
+      "addressCountry": "GE"
+    },
+    "hasOfferCatalog": {
+      "@type": "OfferCatalog",
+      "name": "Auto Parts Catalog / ავტონაწილების კატალოგი",
+      "itemListElement": [
+        { "@type": "OfferCatalog", "name": "Tesla Model 3 (2018-2023) Parts / ტესლა მოდელ 3 ნაწილები" },
+        { "@type": "OfferCatalog", "name": "Tesla Model 3 Highland (2023-2026) Parts / ტესლა მოდელ 3 ჰაილენდი ნაწილები" },
+        { "@type": "OfferCatalog", "name": "Tesla Model Y Parts / ტესლა მოდელ Y ნაწილები" },
+        { "@type": "OfferCatalog", "name": "Ford Fusion Parts / ფორდ ფიუჟენის ნაწილები" },
+        { "@type": "OfferCatalog", "name": "Ford Mustang Mach-E Parts / ფორდ მუსტანგ მაკ-ი ნაწილები" }
+      ]
+    },
+    "sameAs": [
+      "https://www.facebook.com/share/1Fynh5gYnp/",
+      "https://www.tiktok.com/@ijautoparts?_r=1&_t=ZS-9CX5CEak6Ue"
+    ]
+  }
+  </script>
+
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Georgian:wght@400;600;700&display=swap" rel="stylesheet">
@@ -668,11 +700,8 @@
         const badgeText = p.in_stock ? i18n[lang].inStock : i18n[lang].outStock;
         const waText = encodeURIComponent(
           `გამარჯობა, მსურს ნაწილის შეკვეთა:\n` +
-          `მოდელი: ${p.model || ''}\n` +
           `ნაწილი: ${p.name_ka || p.name_en || ''}\n` +
-          `OEM: ${oem || '-'}\n` +
-          `ფასი: ${p.price || 0} ₾\n` +
-          `მისამართი: ${STORE_ADDRESS}`
+          `OEM: ${oem || '-'}`
         );
 
         const imgBlock = imgUrl
@@ -803,7 +832,7 @@
       const lines = estimateCart.map(p => `- ${p.name_ka || p.name_en} (OEM: ${p.oem || '-'}) — ${p.price || 0} ₾`);
       const total = estimateCart.reduce((s, p) => s + Number(p.price || 0), 0);
       const msg = encodeURIComponent(
-        `გამარჯობა, სავარაუდო ნაწილების შეკვეთა:\nმოდელი: ${model}\nVIN: ${vin || '-'}\n${lines.join('\n')}\nჯამი: ${total} ₾\nმისამართი: ${STORE_ADDRESS}`
+        `გამარჯობა, სავარაუდო ნაწილების შეკვეთა:\nმოდელი: ${model}\nVIN: ${vin || '-'}\n${lines.join('\n')}\nჯამი: ${total} ₾`
       );
       window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${msg}`, '_blank');
     }
