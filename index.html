@@ -769,12 +769,54 @@
     }
 
     async function runAIEstimate() {
-      document.getElementById('estResultBox').classList.remove('hidden');
+      const model = document.getElementById('estModelSelect').value;
+      const zone = document.getElementById('estZoneSelect').value;
+      const resultBox = document.getElementById('estResultBox');
       const note = document.getElementById('estAiNoteBox');
+
+      // Seçilen modele ait parçaları al (önce stokta olanlar)
+      const modelParts = allParts.filter(p => p.model === model);
+
+      // Hasar bölgesine göre anahtar kelimeler (Gürcüce + İngilizce)
+      const zoneKeywords = {
+        front: ['წინა', 'front', 'ბამპერი', 'bumper', 'ფარი', 'headlight', 'lamp', 'ბალკა', 'reinforcement', 'beam', 'ეკრანი', 'support', 'კაპოტი', 'hood', 'ცხაურა', 'grille', 'აბსორბერ', 'absorber'],
+        rear: ['უკანა', 'rear', 'back', 'ბამპერი', 'bumper', 'ფარი', 'taillight', 'lamp', 'საბარგული', 'trunk', 'დიფუზორ', 'diffuser'],
+        side: ['კრილო', 'fender', 'კარი', 'door', 'სარკე', 'mirror', 'კარნიზ', 'rocker', 'ანჯამ', 'hinge']
+      };
+
+      const kws = zoneKeywords[zone] || [];
+
+      // Bölgeye uyan parçaları filtrele
+      let matched = modelParts.filter(p => {
+        const text = `${p.name_ka || ''} ${p.name_en || ''}`.toLowerCase();
+        return kws.some(kw => text.includes(kw));
+      });
+
+      // Eğer bölge filtresiyle parça bulunamazsa o modelin stoktaki tüm parçalarından ilk 6 tanesini öner
+      if (matched.length === 0) {
+        matched = modelParts.slice(0, 6);
+      }
+
+      // Sepeti otomatik doldur
+      estimateCart = matched.filter(p => p.in_stock !== false);
+      if (estimateCart.length === 0) {
+        estimateCart = matched;
+      }
+
+      resultBox.classList.remove('hidden');
       note.classList.remove('hidden');
-      note.textContent = lang === 'ka'
-        ? 'AI შეფასება მზადაა. ქვემოთ შეგიძლიათ დაამატოთ საჭირო ნაწილები კალათაში და გამოგვიგზავნოთ WhatsApp-ზე.'
-        : 'Estimate ready. You can add parts to the cart below and send via WhatsApp.';
+
+      if (estimateCart.length > 0) {
+        note.textContent = lang === 'ka'
+          ? `${model} — ნაპოვნია ${estimateCart.length} სავარაუდო ნაწილი ჩვენს ბაზაში. შეგიძლიათ წაშალოთ ან დაამატოთ ნაწილები კალათაში.`
+          : `${model} — found ${estimateCart.length} estimated parts from our catalog. You can remove or add parts below.`;
+      } else {
+        note.textContent = lang === 'ka'
+          ? `ამ მოდელისთვის (${model}) ბაზაში ნაწილები ვერ მოიძებნა.`
+          : `No parts found in catalog for ${model}.`;
+      }
+
+      populateAddPartSelect();
       renderEstimateCart();
     }
 
