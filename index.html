@@ -53,7 +53,6 @@
       "addressCountry": "GE"
     },
     "hasOfferCatalog": {
-      "@context": "https://schema.org",
       "@type": "OfferCatalog",
       "name": "Auto Parts Catalog / ავტონაწილების კატალოგი",
       "itemListElement": [
@@ -171,6 +170,9 @@
 
         <div id="estPreviewRow" class="hidden flex flex-wrap items-center gap-3">
           <div id="estThumbs" class="flex flex-wrap gap-2"></div>
+          <button type="button" onclick="autoEstimateByModel()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition" data-i18n="estRunBtn">
+            შეფასება
+          </button>
         </div>
 
         <div id="estResultBox" class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
@@ -260,7 +262,7 @@
     <img id="lightboxImg" src="" alt="Preview" class="max-w-full max-h-[90vh] rounded-xl object-contain" />
   </div>
 
-  <!-- FOOTER (ADMIN BUTONU KALDIRILDI) -->
+  <!-- FOOTER -->
   <footer class="border-t border-slate-800 bg-slate-950 py-6 text-center text-xs text-slate-400">
     <p class="font-semibold text-slate-300">IJ AUTOPARTS & SERVICE • ლეო კვაჭაძის ქ. #56 (ლისის ტბასთან), თბილისი</p>
     <p class="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
@@ -323,6 +325,7 @@
         estModel: 'Car Model',
         estVin: 'VIN Code (optional)',
         estPhoto: 'Photos (1–3 files, max 5MB)',
+        estRunBtn: 'Estimate',
         estCartTitle: 'Selected Parts Cart',
         estAddBtn: '+ Add Part',
         estTotalLabel: 'Total Price:',
@@ -350,6 +353,7 @@
         estModel: 'ავტომობილის მოდელი',
         estVin: 'VIN კოდი (არასავალდებულო)',
         estPhoto: 'ფოტოები (1–3 ცალი, მაქს. 5MB)',
+        estRunBtn: 'შეფასება',
         estCartTitle: 'ნაწილების კალათა',
         estAddBtn: '+ ნაწილის დამატება',
         estTotalLabel: 'ჯამური ფასი:',
@@ -691,12 +695,38 @@
       document.getElementById('estPreviewRow').classList.toggle('hidden', files.length === 0);
     }
 
-    function populateAddPartSelect() {
+    function autoEstimateByModel() {
       const model = document.getElementById('estModelSelect')?.value;
+      if (!model || !allParts.length) return;
+
+      const modelParts = allParts.filter(p => (p.model || '').toLowerCase().includes(model.split(' ')[0].toLowerCase()));
+      const pool = modelParts.length ? modelParts : allParts;
+
+      const preferred = pool.filter(p =>
+        /bumper|ბამპერი|headlight|ფარი|taillight|უკანა ფარი|fender|კრილო/i.test(`${p.name_ka || ''} ${p.name_en || ''}`)
+      );
+      const picks = (preferred.length ? preferred : pool).slice(0, 2);
+
+      estimateCart = [...picks];
+      const note = document.getElementById('estAiNoteBox');
+      if (note) {
+        note.classList.remove('hidden');
+        note.textContent = lang === 'ka'
+          ? `ავტომატური საწყისი გათვლა (${model}) — საჭიროებისამებრ წაშალეთ ან დაამატეთ ნაწილები.`
+          : `Initial estimate (${model}) — remove or add parts as needed.`;
+      }
+      renderEstimateCart();
+    }
+
+    function populateAddPartSelect() {
+      const model = document.getElementById('estModelSelect')?.value || '';
       const sel = document.getElementById('estAddSelect');
       if (!sel) return;
-      const list = allParts.filter(p => !model || p.model === model);
-      sel.innerHTML = list.map(p => `<option value="${p.id}">${p.name_ka || p.name_en} (${p.oem || '-'}) — ${p.price || 0} ₾</option>`).join('');
+      const exact = allParts.filter(p => p.model === model);
+      const list = exact.length ? exact : allParts;
+      sel.innerHTML = list.map(p =>
+        `<option value="${p.id}">${p.name_ka || p.name_en} (${p.oem || '-'}) — ${p.price || 0} ₾</option>`
+      ).join('');
     }
 
     function addPartToEstimate() {
