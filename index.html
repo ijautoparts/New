@@ -395,10 +395,10 @@
       });
     }
 
-    // KARIŞIK UZANTI OTOMATİK DENEME (.jpg -> .jpeg -> .png -> .webp)
+    // KARIŞIK UZANTI OTOMATİK DENEME (.jpg, .jpeg, .png, .webp + BÜYÜK HARFLER)
     // Bulamazsa gereksiz LOGO GÖSTERMEZ, resim kutusunu temizce gizler
     function handlePartImgError(img) {
-      const exts = ['.jpg', '.jpeg', '.png', '.webp'];
+      const exts = ['.jpg', '.jpeg', '.png', '.webp', '.JPG', '.JPEG', '.PNG', '.WEBP'];
       const currentSrc = img.getAttribute('src') || '';
       if (!currentSrc || !currentSrc.includes('images/')) {
         img.parentElement?.classList.add('hidden');
