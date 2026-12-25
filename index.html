@@ -186,7 +186,7 @@
     </div>
   </section>
 
-  <!-- ADMIN MODAL (Hidden: open via #admin or Ctrl+Shift+A) -->
+  <!-- ADMIN MODAL -->
   <div id="adminModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -250,7 +250,6 @@
     const ADMIN_PASSWORD = 'Shingo!99!';
     const WHATSAPP_PHONE = '995557664680';
     const STORE_ADDRESS = 'ლისის ტრასა, ლეო კვაჭაძის 56, 0163 Tbilisi';
-    const GOOGLE_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=ლისის+ტრასა,+ლეო+კვაჭაძის+56,+0163+Tbilisi';
 
     const MODEL_ORDER = [
       'Ford Fusion',
@@ -265,14 +264,13 @@
       return idx === -1 ? 999 : idx;
     }
 
-    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     let lang = 'ka';
     let allParts = [];
     let isAdminLoggedIn = false;
     let estimateCart = [];
     let uploadedImages = [];
-    let lastAiNote = { ka: '', en: '', detectedModel: '' };
 
     const i18n = {
       en: {
@@ -284,7 +282,6 @@
         orderWa: 'Order on WhatsApp',
         askWa: 'Ask on WhatsApp',
         callNow: 'Call',
-        location: 'Location',
         estTitle: 'AI Damage Cost Estimator (1–3 Photos)',
         estDesc: 'Upload 1–3 photos (and optional VIN) — AI detects model generation plus visible and hidden damage.',
         estOpen: 'Open',
@@ -317,7 +314,6 @@
         orderWa: 'შეკვეთა WhatsApp-ზე',
         askWa: 'მოწერა WhatsApp-ზე',
         callNow: 'დარეკვა',
-        location: 'ლოკაცია',
         estTitle: 'AI დაზიანების შეფასება ფოტოებით (1–3 ფოტო)',
         estDesc: 'ატვირთეთ 1-დან 3 ფოტომდე (და სურვილისამებრ VIN კოდი) — AI ამოიცნობს მოდელს, გარე და შიდა დაზიანებებს.',
         estOpen: 'გახსნა',
@@ -325,4 +321,290 @@
         estModel: 'ავტომობილის მოდელი',
         estZone: 'დაზიანების ზონა',
         zoneFront: 'წინა მხარე (ბამპერი / ფარები / ბალკა / ეკრანი)',
-        zoneRear: 'უკანა მხარე (ბამპერი / ფარები /
+        zoneRear: 'უკანა მხარე (ბამპერი / ფარები / საბარგული)',
+        zoneSide: 'გვერდითა მხარე (კრილო / კარი / სარკე)',
+        estVin: 'VIN კოდი (არასავალდებულო)',
+        estPhoto: 'ფოტოები (1–3 ცალი, მაქს. 5MB)',
+        estAnalyzeBtn: 'AI-ით შეფასება',
+        estCartTitle: 'სავარაუდო ნაწილების კალათა',
+        estAddBtn: '+ ნაწილის დამატება',
+        estTotalLabel: 'სავარაუდო ჯამი:',
+        srvTitle: 'IJ ავტოსერვისი — ლისის ტბა (#56)',
+        srvDesc: 'სავალი ნაწილის შეკეთება, დიაგნოსტიკა, ზეთის შეცვლა და ჩვენთან ნაყიდი ნაწილების მონტაჟი.',
+        srv1: 'სავალი ნაწილის შეკეთება', srv1d: 'სავალი ნაწილის სრული შემოწმება და შეცვლა.',
+        srv2: 'კომპიუტერული დიაგნოსტიკა', srv2d: 'ელექტრონული სისტემების შემოწმება და კალიბრაცია.',
+        srv3: 'ზეთისა და ანტიფრიზის შეცვლა', srv3d: 'Totachi, Mobil, North Sea (NSL) ზეთები და ანტიფრიზები ადგილზე.',
+        srv4: 'აქ ნაყიდი ნაწილების მონტაჟი', srv4d: 'ჩვენს მაღაზიაში შეძენილი ნაწილების ადგილზე დაყენება.',
+        bookTitle: 'სერვისზე ჩაწერა WhatsApp-ით'
+      }
+    };
+
+    function applyTranslations() {
+      const t = i18n[lang];
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (t[key]) el.textContent = t[key];
+      });
+      document.getElementById('lang-label').textContent = lang === 'ka' ? 'English' : 'ქართული';
+      const estBody = document.getElementById('estimatorBody');
+      if (estBody) {
+        document.getElementById('estToggleBtn').textContent = estBody.classList.contains('hidden') ? t.estOpen : t.estClose;
+      }
+    }
+
+    function toggleLang() {
+      lang = lang === 'ka' ? 'en' : 'ka';
+      applyTranslations();
+      renderParts();
+      renderEstimateCart();
+    }
+
+    function switchTab(tab) {
+      const cat = document.getElementById('tab-catalog');
+      const srv = document.getElementById('tab-service');
+      const navCat = document.getElementById('nav-catalog');
+      const navSrv = document.getElementById('nav-service');
+      if (tab === 'catalog') {
+        cat.classList.remove('hidden');
+        srv.classList.add('hidden');
+        navCat.className = 'px-3 py-2 rounded-lg bg-blue-600 text-white';
+        navSrv.className = 'px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800';
+      } else {
+        srv.classList.remove('hidden');
+        cat.classList.add('hidden');
+        navSrv.className = 'px-3 py-2 rounded-lg bg-blue-600 text-white';
+        navCat.className = 'px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800';
+      }
+    }
+
+    function resetToHome() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('modelFilter').value = 'ALL';
+      document.getElementById('stockFilter').value = 'ALL';
+      switchTab('catalog');
+      renderParts();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function loadParts() {
+      const loading = document.getElementById('loading');
+      const empty = document.getElementById('emptyMsg');
+      try {
+        const { data, error } = await sb.from('parts').select('*');
+        loading.classList.add('hidden');
+        if (error) {
+          empty.classList.remove('hidden');
+          empty.textContent = 'Supabase Error: ' + error.message;
+          return;
+        }
+        allParts = (data || []).sort((a, b) => getModelRank(a.model) - getModelRank(b.model));
+        renderParts();
+        populateAddPartSelect();
+      } catch (err) {
+        loading.classList.add('hidden');
+        empty.classList.remove('hidden');
+        empty.textContent = 'Connection Error: ' + err.message;
+      }
+    }
+
+    function renderParts() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const model = document.getElementById('modelFilter').value;
+      const stock = document.getElementById('stockFilter').value;
+      const grid = document.getElementById('partsGrid');
+      const empty = document.getElementById('emptyMsg');
+      const t = i18n[lang];
+
+      const filtered = allParts.filter(p => {
+        if (model !== 'ALL' && p.model !== model) return false;
+        if (stock === 'IN' && !p.in_stock) return false;
+        if (stock === 'OUT' && p.in_stock) return false;
+        if (q) {
+          const hay = `${p.name_en || ''} ${p.name_ka || ''} ${p.oem || ''} ${p.model || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = filtered.map(p => {
+        const title = lang === 'ka' ? (p.name_ka || p.name_en) : (p.name_en || p.name_ka);
+        const waText = encodeURIComponent(
+          `გამარჯობა, მინდა ნაწილი:\n${p.name_ka || p.name_en}\nმოდელი: ${p.model || ''}\nOEM: ${p.oem || '-'}\nფასი: ${p.price} ₾\n\nმისამართი: ${STORE_ADDRESS}`
+        );
+        const imgSrc = p.image_url || 'netlify/functions/logo.png.jpg';
+        return `
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col">
+            <div class="aspect-[4/3] bg-slate-950 overflow-hidden flex items-center justify-center">
+              <img src="${imgSrc}" alt="${title}" onerror="this.src='netlify/functions/logo.png.jpg'" class="w-full h-full object-contain p-2" />
+            </div>
+            <div class="p-4 flex-1 flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-[11px] font-semibold text-blue-400">${p.model || ''}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${p.in_stock ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">
+                  ${p.in_stock ? t.inStock : t.outStock}
+                </span>
+              </div>
+              <h3 class="font-bold text-sm text-white leading-snug mb-1">${title}</h3>
+              ${p.oem ? `<p class="text-[11px] font-mono text-slate-400 mb-2">OEM: ${p.oem}</p>` : ''}
+              <div class="mt-auto pt-3 flex items-center justify-between gap-2 border-t border-slate-800">
+                <span class="text-lg font-extrabold text-white">${p.price} ₾</span>
+                <a href="https://wa.me/${WHATSAPP_PHONE}?text=${waText}" target="_blank" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">
+                  ${p.in_stock ? t.orderWa : t.askWa}
+                </a>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleEstimator() {
+      const body = document.getElementById('estimatorBody');
+      body.classList.toggle('hidden');
+      applyTranslations();
+    }
+
+    function populateAddPartSelect() {
+      const model = document.getElementById('estModelSelect').value;
+      const sel = document.getElementById('estAddSelect');
+      const items = allParts.filter(p => p.model === model);
+      sel.innerHTML = items.map(p => `<option value="${p.id}">${p.name_ka || p.name_en} (${p.price} ₾)</option>`).join('');
+    }
+
+    function handleEstimatePhotos(e) {
+      const files = Array.from(e.target.files || []).slice(0, 3);
+      uploadedImages = files;
+      const thumbs = document.getElementById('estThumbs');
+      const row = document.getElementById('estPreviewRow');
+      if (!files.length) {
+        row.classList.add('hidden');
+        return;
+      }
+      thumbs.innerHTML = '';
+      files.forEach(file => {
+        const url = URL.createObjectURL(file);
+        thumbs.innerHTML += `<img src="${url}" class="w-16 h-16 object-cover rounded-lg border border-slate-700" />`;
+      });
+      row.classList.remove('hidden');
+    }
+
+    async function runAIEstimate() {
+      document.getElementById('estResultBox').classList.remove('hidden');
+      renderEstimateCart();
+    }
+
+    function addPartToEstimate() {
+      const id = document.getElementById('estAddSelect').value;
+      const part = allParts.find(p => String(p.id) === String(id));
+      if (!part) return;
+      if (!estimateCart.find(p => String(p.id) === String(part.id))) {
+        estimateCart.push(part);
+      }
+      renderEstimateCart();
+    }
+
+    function removeFromEstimate(id) {
+      estimateCart = estimateCart.filter(p => String(p.id) !== String(id));
+      renderEstimateCart();
+    }
+
+    function renderEstimateCart() {
+      const list = document.getElementById('estCartList');
+      const totalEl = document.getElementById('estTotalPrice');
+      const countEl = document.getElementById('estTotalCount');
+      let sum = 0;
+      list.innerHTML = estimateCart.map(p => {
+        sum += Number(p.price || 0);
+        return `
+          <div class="flex items-center justify-between gap-2 bg-slate-900 px-3 py-2 rounded-lg border border-slate-800 text-xs">
+            <span>${p.name_ka || p.name_en} (${p.oem || '-'})</span>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-white">${p.price} ₾</span>
+              <button onclick="removeFromEstimate('${p.id}')" class="text-rose-400 hover:text-rose-300 font-bold">&times;</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      totalEl.textContent = `${sum} ₾`;
+      countEl.textContent = `${estimateCart.length} ნაწილი`;
+    }
+
+    function sendEstimateWhatsApp() {
+      const lines = estimateCart.map(p => `• ${p.name_ka || p.name_en} | OEM: ${p.oem || '-'} | ${p.price} ₾`);
+      const sum = estimateCart.reduce((acc, p) => acc + Number(p.price || 0), 0);
+      const msg = encodeURIComponent(
+        `გამარჯობა, მინდა ამ ნაწილების შეკვეთა:\n${lines.join('\n')}\n\nჯამი: ${sum} ₾\nმისამართი: ${STORE_ADDRESS}`
+      );
+      window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${msg}`, '_blank');
+    }
+
+    function sendServiceBooking() {
+      const car = document.getElementById('bkCar').value.trim();
+      const srv = document.getElementById('bkService').value;
+      const msg = encodeURIComponent(`გამარჯობა, მინდა სერვისზე ჩაწერა:\nმანქანა: ${car}\nსერვისი: ${srv}\nმისამართი: ${STORE_ADDRESS}`);
+      window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${msg}`, '_blank');
+    }
+
+    function openAdminModal() {
+      document.getElementById('adminModal').classList.remove('hidden');
+    }
+
+    function closeAdminModal() {
+      document.getElementById('adminModal').classList.add('hidden');
+    }
+
+    function verifyAdmin() {
+      if (document.getElementById('adminPassInput').value === ADMIN_PASSWORD) {
+        isAdminLoggedIn = true;
+        document.getElementById('adminLoginBox').classList.add('hidden');
+        document.getElementById('adminForm').classList.remove('hidden');
+      } else {
+        alert('Wrong password');
+      }
+    }
+
+    async function saveNewPart(e) {
+      e.preventDefault();
+      if (!isAdminLoggedIn) return;
+      const payload = {
+        name_en: document.getElementById('pNameEn').value.trim(),
+        name_ka: document.getElementById('pNameKa').value.trim(),
+        model: document.getElementById('pModel').value,
+        condition: document.getElementById('pCond').value,
+        oem: document.getElementById('pOem').value.trim(),
+        price: Number(document.getElementById('pPrice').value),
+        in_stock: document.getElementById('pInStock').checked
+      };
+      if (payload.oem) {
+        payload.image_url = `/netlify/functions/images/${payload.oem}.png`;
+      }
+      const { error } = await sb.from('parts').insert([payload]);
+      if (error) {
+        alert('Error: ' + error.message);
+      } else {
+        alert('Saved!');
+        document.getElementById('adminForm').reset();
+        closeAdminModal();
+        loadParts();
+      }
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') {
+        openAdminModal();
+      }
+    });
+    if (window.location.hash === '#admin') openAdminModal();
+
+    applyTranslations();
+    loadParts();
+  </script>
+</body>
+</html>
