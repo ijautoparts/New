@@ -5,14 +5,28 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json'
 };
 
+const ALLOWED_MODELS = [
+  'Ford Fusion',
+  'Tesla Model 3 (2018-2023)',
+  'Tesla Model 3 Highland (2023-2026)',
+  'Tesla Model Y',
+  'Ford Mustang Mach-E'
+];
+
+const STRUCTURAL_KEYWORDS = [
+  'balka', 'ბალკა', 'reinforcement', 'beam',
+  'ekran', 'ეკრანი', 'support', 'core', 'radiator',
+  'absorber', 'აბსორბერ'
+];
+
+function isStructuralPart(part) {
+  const hay = `${part.name_en || ''} ${part.name_ka || ''} ${part.oem || ''}`.toLowerCase();
+  return STRUCTURAL_KEYWORDS.some(k => hay.includes(k));
+}
+
 exports.handler = async (event) => {
-  // Tarayıcı CORS ön kontrolü (preflight)
   if (event.httpMethod === 'OPTIONS') {
-    return {
-      statusCode: 204,
-      headers: CORS_HEADERS,
-      body: ''
-    };
+    return { statusCode: 204, headers: CORS_HEADERS, body: '' };
   }
 
   if (event.httpMethod !== 'POST') {
@@ -43,6 +57,7 @@ exports.handler = async (event) => {
     }
 
     const selectedImages = images.slice(0, 3);
+    const safeModel = ALLOWED_MODELS.includes(model) ? model : (model || 'Tesla Model 3 (2018-2023)');
 
     // VIN 10th character year detection for Tesla Model 3
     let vinHint = 'Not provided';
@@ -51,48 +66,54 @@ exports.handler = async (event) => {
       const preHighland = { J: 2018, K: 2019, L: 2020, M: 2021, N: 2022, P: 2023 };
       const highland = { R: 2024, S: 2025, T: 2026 };
       if (highland[yearChar]) {
-        vinHint = `${vin.trim().toUpperCase()} (Detected year: ${highland[yearChar]} -> LIKELY HIGHLAND 2023-2026)`;
+        vinHint = `${vin.trim().toUpperCase()} (Year ${highland[yearChar]} -> HIGHLAND 2023-2026)`;
       } else if (preHighland[yearChar]) {
-        vinHint = `${vin.trim().toUpperCase()} (Detected year: ${preHighland[yearChar]} -> PRE-HIGHLAND 2018-2023)`;
+        vinHint = `${vin.trim().toUpperCase()} (Year ${preHighland[yearChar]} -> PRE-HIGHLAND 2018-2023)`;
       } else {
         vinHint = vin.trim().toUpperCase();
       }
     }
 
-    const catalogText = (parts || []).map(p =>
-      `ID:${p.id} | Model:${p.model} | EN:${p.name_en} | KA:${p.name_ka} | OEM:${p.oem || '-'} | Price:${p.price} GEL`
+    const partsList = Array.isArray(parts) ? parts.slice(0, 140) : [];
+    const partById = new Map(partsList.map(p => [p.id, p]));
+
+    const catalogText = partsList.map(p =>
+      `ID:${p.id} | Model:${p.model} | EN:${p.name_en || ''} | KA:${p.name_ka || ''} | OEM:${p.oem || '-'} | Price:${p.price || 0} GEL`
     ).join('\n');
 
-    const prompt = `You are an expert auto body & parts damage estimator for IJ AutoParts in Tbilisi.
-Analyze the ${selectedImages.length} uploaded accident photo(s).
-User selected model: ${model}
-Impact area hint: ${zone}
+    const prompt = `You are a strict automotive damage & parts estimator for IJ AutoParts in Tbilisi.
+Analyze ${selectedImages.length} uploaded accident photo(s).
+User selected model: ${safeModel}
+Impact area hint (optional): ${zone || 'auto'}
 VIN hint: ${vinHint}
 
-TESLA MODEL 3 GENERATION DETECTION (CRITICAL):
-- Distinguish clearly between:
-  1) "Tesla Model 3 (2018-2023)" — classic wider/rounded headlights, fog lights/vents on lower bumper, older rear taillights.
-  2) "Tesla Model 3 Highland (2023-2026)" — sleek/narrow aggressive headlights, clean bumper with NO fog lights, C-shaped integrated trunk taillights.
-- Use BOTH the VIN hint (if provided) and visual cues in the photos.
-- Only select parts from the catalog that match the detected generation (avoid mixing Highland parts with 2018-2023 parts).
+STEP 1 — DETECT MODEL & GENERATION:
+- Allowed models: ${ALLOWED_MODELS.join(', ')}.
+- Distinguish Tesla Model 3 (2018-2023) vs Tesla Model 3 Highland (2023-2026) using VIN + visual cues. Never mix generations.
 
-HIDDEN DAMAGE RULES:
-- If the front/rear bumper is heavily crushed, pushed in, or torn, ALSO include likely hidden internal parts from the catalog if available:
-  - Reinforcement beam / balka (ბალკა)
-  - Bumper cover / lower valance / alt koruma (ბამპერის ქვედა საფარი / კოვერი)
-  - Radiator support / ekran (ეკრანი / რადიატორის პანელი)
-  - Brackets, mounts, parking sensors, absorber foam
-- If a headlight or fender is cracked/shifted, check if fender liner (პადკრილნიკი) or brackets are likely broken.
+STEP 2 — CLASSIFY DAMAGE SEVERITY:
+- "minor": light scratch, scuff, minor corner rub, intact panels/mounts.
+  -> NEVER include internal/structural parts (reinforcement beam/balka, radiator support/ekran, absorber, brackets). Max 2 IDs.
+- "moderate": dent, crack, torn bumper cover, broken lamp/mirror, panel alignment issue without major frame crush.
+  -> Prefer outer body/lighting parts. Structural parts allowed ONLY if clearly exposed/bent. Max 3 IDs.
+- "severe": heavy crush, collapsed front/rear, detached panels, shifted radiator/frame.
+  -> Include body parts PLUS structural/internal parts from catalog if present (balka/reinforcement, ekran/support, absorber). Max 5 IDs.
 
-Available in-stock catalog:
+STEP 3 — SELECT CATALOG IDS:
+- NO duplicate IDs.
+- Every ID MUST exist in the catalog below.
+- Do NOT inflate price with unrelated parts.
+
+Catalog:
 ${catalogText}
 
-Return STRICT JSON only (no markdown fences) in this format:
+Return STRICT JSON only (no markdown fences):
 {
-  "detected_model": "Tesla Model 3 (2018-2023)" or "Tesla Model 3 Highland (2023-2026)" or "${model}",
-  "selected_ids": [123, 456],
-  "note_ka": "მოკლე ქართული განმარტება (აღნიშნე მოდელი და რატომ შეირჩა ეს ნაწილები, მაგ: ბამპერი ძლიერ არის დაზიანებული, ამიტომ ბალკა და ეკრანიც საჭიროა).",
-  "note_en": "Short English explanation including detected generation and visible/hidden damage."
+  "detected_model": "${safeModel}",
+  "severity": "minor|moderate|severe",
+  "selected_ids": [123],
+  "note_ka": "მოკლე ქართული განმარტება (სიმძიმე, მოდელი და შერჩეული ნაწილების მიზეზი).",
+  "note_en": "Short English explanation including severity, model, and reason for selected IDs."
 }`;
 
     const contentParts = [{ text: prompt }];
@@ -107,14 +128,14 @@ Return STRICT JSON only (no markdown fences) in this format:
     }
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts: contentParts }],
           generationConfig: {
-            temperature: 0.2,
+            temperature: 0.1,
             response_mime_type: 'application/json'
           }
         })
@@ -149,18 +170,50 @@ Return STRICT JSON only (no markdown fences) in this format:
       parsed = JSON.parse(cleaned);
     } catch {
       parsed = {
-        detected_model: model,
+        detected_model: safeModel,
+        severity: 'moderate',
         selected_ids: [],
-        note_ka: 'ანალიზი ვერ დასრულდა.',
-        note_en: 'Could not parse AI response.',
-        raw: rawText
+        note_ka: 'წინასწარი ანალიზი ვერ დასრულდა; ნაწილები აირჩიეთ სიიდან.',
+        note_en: 'Could not parse AI response; select parts manually.'
       };
+    }
+
+    const detectedModel = ALLOWED_MODELS.includes(parsed.detected_model)
+      ? parsed.detected_model
+      : safeModel;
+
+    const severity = ['minor', 'moderate', 'severe'].includes(parsed.severity)
+      ? parsed.severity
+      : 'moderate';
+
+    const maxIds = severity === 'minor' ? 2 : severity === 'moderate' ? 3 : 5;
+
+    const cleanIds = [];
+    const seen = new Set();
+
+    for (const id of (Array.isArray(parsed.selected_ids) ? parsed.selected_ids : [])) {
+      if (seen.has(id)) continue;
+      const part = partById.get(id);
+      if (!part) continue;
+
+      // Küçük hasarda iç/yapısal parçaları sunucu tarafında da engelle
+      if (severity === 'minor' && isStructuralPart(part)) continue;
+
+      seen.add(id);
+      cleanIds.push(id);
+      if (cleanIds.length >= maxIds) break;
     }
 
     return {
       statusCode: 200,
       headers: CORS_HEADERS,
-      body: JSON.stringify(parsed)
+      body: JSON.stringify({
+        detected_model: detectedModel,
+        severity,
+        selected_ids: cleanIds,
+        note_ka: parsed.note_ka || 'წინასწარი შეფასება.',
+        note_en: parsed.note_en || 'Preliminary estimate.'
+      })
     };
   } catch (err) {
     return {
