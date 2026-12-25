@@ -53,6 +53,7 @@
       "addressCountry": "GE"
     },
     "hasOfferCatalog": {
+      "@context": "https://schema.org",
       "@type": "OfferCatalog",
       "name": "Auto Parts Catalog / ავტონაწილების კატალოგი",
       "itemListElement": [
@@ -133,21 +134,21 @@
       </select>
     </div>
 
-    <!-- AI DAMAGE PHOTO ESTIMATOR (1-3 PHOTOS + VIN) -->
+    <!-- DAMAGE PHOTO ESTIMATOR (1-3 PHOTOS + VIN, NO ZONE NEEDED) -->
     <div class="mb-8 bg-slate-900/80 border border-blue-500/30 rounded-2xl p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-3 cursor-pointer" onclick="toggleEstimator()">
         <div>
           <h2 class="font-bold text-base sm:text-lg text-white flex items-center gap-2">
-            <span>🤖</span>
-            <span data-i18n="estTitle">AI დაზიანების შეფასება ფოტოებით (1–3 ფოტო)</span>
+            <span>🧮</span>
+            <span data-i18n="estTitle">დაზიანების კალკულატორი და შეფასება (1–3 ფოტო)</span>
           </h2>
-          <p class="text-xs text-slate-400 mt-0.5" data-i18n="estDesc">ატვირთეთ 1-დან 3 ფოტომდე (და სურვილისამებრ VIN კოდი) — AI ამოიცნობს მოდელს, გარე და შიდა დაზიანებებს.</p>
+          <p class="text-xs text-slate-400 mt-0.5" data-i18n="estDesc">აირჩიეთ მოდელი, ატვირთეთ ფოტოები (სურვილისამებრ) და დაამატეთ საჭირო ნაწილები ზუსტი ფასის დასათვლელად.</p>
         </div>
         <button type="button" id="estToggleBtn" class="px-4 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-xs font-bold transition" data-i18n="estOpen">გახსნა</button>
       </div>
 
       <div id="estimatorBody" class="hidden mt-5 pt-5 border-t border-slate-800 space-y-4">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
             <label class="block text-xs text-slate-400 mb-1" data-i18n="estModel">ავტომობილის მოდელი</label>
             <select id="estModelSelect" onchange="populateAddPartSelect()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm">
@@ -156,14 +157,6 @@
               <option value="Tesla Model 3 Highland (2023-2026)">Tesla Model 3 Highland (2023-2026)</option>
               <option value="Tesla Model Y">Tesla Model Y</option>
               <option value="Ford Mustang Mach-E">Ford Mustang Mach-E</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 mb-1" data-i18n="estZone">დაზიანების ზონა</label>
-            <select id="estZoneSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm">
-              <option value="front" data-i18n="zoneFront">წინა მხარე (ბამპერი / ფარები / ბალკა / ეკრანი)</option>
-              <option value="rear" data-i18n="zoneRear">უკანა მხარე (ბამპერი / ფარები / საბარგული)</option>
-              <option value="side" data-i18n="zoneSide">გვერდითა მხარე (კრილო / კარი / სარკე)</option>
             </select>
           </div>
           <div>
@@ -178,16 +171,13 @@
 
         <div id="estPreviewRow" class="hidden flex flex-wrap items-center gap-3">
           <div id="estThumbs" class="flex flex-wrap gap-2"></div>
-          <button type="button" id="estRunBtn" onclick="runAIEstimate()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold transition" data-i18n="estAnalyzeBtn">
-            AI-ით შეფასება
-          </button>
         </div>
 
-        <div id="estResultBox" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div id="estResultBox" class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
           <div id="estAiNoteBox" class="hidden p-3 rounded-lg bg-blue-500/10 border border-blue-500/30 text-xs text-blue-200 leading-relaxed"></div>
 
           <div class="flex items-center justify-between">
-            <h3 class="font-bold text-sm text-white" data-i18n="estCartTitle">სავარაუდო ნაწილების კალათა</h3>
+            <h3 class="font-bold text-sm text-white" data-i18n="estCartTitle">ნაწილების კალათა</h3>
             <span id="estTotalCount" class="text-xs text-slate-400">0 ნაწილი</span>
           </div>
 
@@ -200,7 +190,7 @@
 
           <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div class="text-xs text-slate-400" data-i18n="estTotalLabel">სავარაუდო ჯამი:</div>
+              <div class="text-xs text-slate-400" data-i18n="estTotalLabel">ჯამური ფასი:</div>
               <div id="estTotalPrice" class="text-2xl font-extrabold text-white">0 ₾</div>
             </div>
             <div class="flex gap-2 flex-wrap">
@@ -270,55 +260,7 @@
     <img id="lightboxImg" src="" alt="Preview" class="max-w-full max-h-[90vh] rounded-xl object-contain" />
   </div>
 
-  <!-- ADMIN MODAL -->
-  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 space-y-4">
-      <div class="flex justify-between items-center">
-        <h3 class="font-bold text-lg">Admin Panel — Add Part</h3>
-        <button onclick="closeAdminModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
-      </div>
-
-      <div id="adminLoginBox" class="space-y-3">
-        <input id="adminPassInput" type="password" placeholder="Admin Password" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm" />
-        <button onclick="verifyAdmin()" class="w-full py-2.5 rounded-xl bg-blue-600 font-bold text-sm">Login</button>
-      </div>
-
-      <form id="adminForm" onsubmit="saveNewPart(event)" class="hidden space-y-3">
-        <input id="pNameEn" required placeholder="Part Name (English)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm" />
-        <input id="pNameKa" required placeholder="ნაწილის სახელი (ქართულად)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm" />
-        <div class="grid grid-cols-2 gap-3">
-          <select id="pModel" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm">
-            <option value="Ford Fusion">Ford Fusion</option>
-            <option value="Tesla Model 3 (2018-2023)">Tesla Model 3 (2018-2023)</option>
-            <option value="Tesla Model 3 Highland (2023-2026)">Tesla Model 3 Highland (2023-2026)</option>
-            <option value="Tesla Model Y">Tesla Model Y</option>
-            <option value="Ford Mustang Mach-E">Ford Mustang Mach-E</option>
-          </select>
-          <select id="pCond" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm">
-            <option value="New">New / ახალი</option>
-            <option value="Used OEM">Used OEM / დაშლილები</option>
-          </select>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <input id="pOem" placeholder="OEM Code (optional)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm" />
-          <input id="pPrice" type="number" required placeholder="Price (GEL ₾)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">Upload Photo (ფოტოს ატვირთვა):</label>
-          <input id="pFile" type="file" accept="image/*" class="w-full text-xs text-slate-300" />
-        </div>
-        <label class="flex items-center gap-2 text-sm">
-          <input id="pInStock" type="checkbox" checked class="accent-blue-600" />
-          <span>In Stock / მარაგშია</span>
-        </label>
-        <button type="submit" id="saveBtn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-sm">
-          Save to Database
-        </button>
-      </form>
-    </div>
-  </div>
-
-  <!-- FOOTER -->
+  <!-- FOOTER (ADMIN BUTONU KALDIRILDI) -->
   <footer class="border-t border-slate-800 bg-slate-950 py-6 text-center text-xs text-slate-400">
     <p class="font-semibold text-slate-300">IJ AUTOPARTS & SERVICE • ლეო კვაჭაძის ქ. #56 (ლისის ტბასთან), თბილისი</p>
     <p class="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
@@ -335,14 +277,12 @@
       <a href="https://www.tiktok.com/@ijautoparts?_r=1&_t=ZS-9CX5CEak6Ue" target="_blank" rel="noopener" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold transition">
         TikTok
       </a>
-      <button onclick="openAdminModal()" class="text-slate-600 hover:text-slate-400 ml-2">Admin</button>
     </div>
   </footer>
 
   <script>
     const SUPABASE_URL = 'https://wkknsquqpuphvddjkewr.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_SJzPmRPx8kqr8eTXTh-UMA_PT-OBqkG';
-    const ADMIN_PASSWORD = 'Shingo!99!';
     const WHATSAPP_PHONE = '995557664680';
     const STORE_ADDRESS = 'ლისის ტრასა, ლეო კვაჭაძის 56, 0163 Tbilisi';
 
@@ -363,7 +303,6 @@
 
     let lang = 'ka';
     let allParts = [];
-    let isAdminLoggedIn = false;
     let estimateCart = [];
     let uploadedImages = [];
 
@@ -377,21 +316,16 @@
         orderWa: 'Order on WhatsApp',
         askWa: 'Ask on WhatsApp',
         callNow: 'Call',
-        estTitle: 'AI Damage Cost Estimator (1–3 Photos)',
-        estDesc: 'Upload 1–3 photos (and optional VIN) — AI detects model generation plus visible and hidden damage.',
+        estTitle: 'Parts Cost Calculator (1–3 Photos)',
+        estDesc: 'Select your model, optionally attach photos, and add the exact parts you need for an accurate total.',
         estOpen: 'Open',
         estClose: 'Close',
         estModel: 'Car Model',
-        estZone: 'Damage Area',
-        zoneFront: 'Front (Bumper / Lights / Beam / Support)',
-        zoneRear: 'Rear (Bumper / Lights / Trunk)',
-        zoneSide: 'Side (Fender / Door / Mirror)',
         estVin: 'VIN Code (optional)',
         estPhoto: 'Photos (1–3 files, max 5MB)',
-        estAnalyzeBtn: 'Analyze with AI',
-        estCartTitle: 'Estimated Parts Cart',
+        estCartTitle: 'Selected Parts Cart',
         estAddBtn: '+ Add Part',
-        estTotalLabel: 'Estimated Total:',
+        estTotalLabel: 'Total Price:',
         srvTitle: 'IJ Auto Service — Lisi Lake (#56)',
         srvDesc: 'Professional maintenance, diagnostics, and installation of parts purchased at our store.',
         srv1: 'Suspension Repair', srv1d: 'Full chassis diagnostics and suspension component replacement.',
@@ -409,21 +343,16 @@
         orderWa: 'შეკვეთა WhatsApp-ზე',
         askWa: 'მოწერა WhatsApp-ზე',
         callNow: 'დარეკვა',
-        estTitle: 'AI დაზიანების შეფასება ფოტოებით (1–3 ფოტო)',
-        estDesc: 'ატვირთეთ 1-დან 3 ფოტომდე (და სურვილისამებრ VIN კოდი) — AI ამოიცნობს მოდელს, გარე და შიდა დაზიანებებს.',
+        estTitle: 'დაზიანების კალკულატორი და შეფასება (1–3 ფოტო)',
+        estDesc: 'აირჩიეთ მოდელი, ატვირთეთ ფოტოები (სურვილისამებრ) და დაამატეთ საჭირო ნაწილები ზუსტი ფასის დასათვლელად.',
         estOpen: 'გახსნა',
         estClose: 'დახურვა',
         estModel: 'ავტომობილის მოდელი',
-        estZone: 'დაზიანების ზონა',
-        zoneFront: 'წინა მხარე (ბამპერი / ფარები / ბალკა / ეკრანი)',
-        zoneRear: 'უკანა მხარე (ბამპერი / ფარები / საბარგული)',
-        zoneSide: 'გვერდითა მხარე (კრილო / კარი / სარკე)',
         estVin: 'VIN კოდი (არასავალდებულო)',
         estPhoto: 'ფოტოები (1–3 ცალი, მაქს. 5MB)',
-        estAnalyzeBtn: 'AI-ით შეფასება',
-        estCartTitle: 'სავარაუდო ნაწილების კალათა',
+        estCartTitle: 'ნაწილების კალათა',
         estAddBtn: '+ ნაწილის დამატება',
-        estTotalLabel: 'სავარაუდო ჯამი:',
+        estTotalLabel: 'ჯამური ფასი:',
         srvTitle: 'IJ ავტოსერვისი — ლისის ტბა (#56)',
         srvDesc: 'სავალი ნაწილის შეკეთება, დიაგნოსტიკა, ზეთის შეცვლა და ჩვენთან ნაყიდი ნაწილების მონტაჟი.',
         srv1: 'სავალი ნაწილის შეკეთება', srv1d: 'სავალი ნაწილის სრული შემოწმება და შეცვლა.',
@@ -434,7 +363,6 @@
       }
     };
 
-    // GÜRCÜCE <-> İNGİLİZCE AKILLI ARAMA EŞLEŞTİRME
     const SEARCH_SYNONYMS = {
       'ტესლა': ['tesla'],
       'მოდელ': ['model'],
@@ -484,7 +412,6 @@
       });
     }
 
-    // CANLI ARAMA ÖNERİ LİSTESİ (MARKA SEÇMEDEN, İLK HARFTEN İTİBAREN)
     function handleSearchInput() {
       renderParts();
       const input = document.getElementById('searchInput');
@@ -497,7 +424,6 @@
         return;
       }
 
-      // 1) Eşleşen modeller
       const matchedModels = MODEL_ORDER.filter(m => {
         const ml = m.toLowerCase();
         if (ml.includes(q)) return true;
@@ -509,7 +435,6 @@
         });
       });
 
-      // 2) Tüm katalogda (model filtresinden bağımsız!) eşleşen parçalar
       const matchedParts = allParts
         .filter(p => matchesSmartSearch(p, q))
         .slice(0, 12);
@@ -572,7 +497,6 @@
       renderParts();
     }
 
-    // Dışarı tıklanınca öneri listesini kapat
     document.addEventListener('click', (e) => {
       const input = document.getElementById('searchInput');
       const dropdown = document.getElementById('searchDropdown');
@@ -581,7 +505,6 @@
       }
     });
 
-    // KARIŞIK UZANTI OTOMATİK DENEME (.jpg, .jpeg, .png, .webp + BÜYÜK HARFLER)
     function handlePartImgError(img) {
       const exts = ['.jpg', '.jpeg', '.png', '.webp', '.JPG', '.JPEG', '.PNG', '.WEBP'];
       const currentSrc = img.getAttribute('src') || '';
@@ -742,7 +665,7 @@
       window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${msg}`, '_blank');
     }
 
-    // AI ESTIMATOR FUNCTIONS
+    // ESTIMATOR / CALCULATOR FUNCTIONS
     function toggleEstimator() {
       const body = document.getElementById('estimatorBody');
       const btn = document.getElementById('estToggleBtn');
@@ -768,58 +691,6 @@
       document.getElementById('estPreviewRow').classList.toggle('hidden', files.length === 0);
     }
 
-    async function runAIEstimate() {
-      const model = document.getElementById('estModelSelect').value;
-      const zone = document.getElementById('estZoneSelect').value;
-      const resultBox = document.getElementById('estResultBox');
-      const note = document.getElementById('estAiNoteBox');
-
-      // Seçilen modele ait parçaları al (önce stokta olanlar)
-      const modelParts = allParts.filter(p => p.model === model);
-
-      // Hasar bölgesine göre anahtar kelimeler (Gürcüce + İngilizce)
-      const zoneKeywords = {
-        front: ['წინა', 'front', 'ბამპერი', 'bumper', 'ფარი', 'headlight', 'lamp', 'ბალკა', 'reinforcement', 'beam', 'ეკრანი', 'support', 'კაპოტი', 'hood', 'ცხაურა', 'grille', 'აბსორბერ', 'absorber'],
-        rear: ['უკანა', 'rear', 'back', 'ბამპერი', 'bumper', 'ფარი', 'taillight', 'lamp', 'საბარგული', 'trunk', 'დიფუზორ', 'diffuser'],
-        side: ['კრილო', 'fender', 'კარი', 'door', 'სარკე', 'mirror', 'კარნიზ', 'rocker', 'ანჯამ', 'hinge']
-      };
-
-      const kws = zoneKeywords[zone] || [];
-
-      // Bölgeye uyan parçaları filtrele
-      let matched = modelParts.filter(p => {
-        const text = `${p.name_ka || ''} ${p.name_en || ''}`.toLowerCase();
-        return kws.some(kw => text.includes(kw));
-      });
-
-      // Eğer bölge filtresiyle parça bulunamazsa o modelin stoktaki tüm parçalarından ilk 6 tanesini öner
-      if (matched.length === 0) {
-        matched = modelParts.slice(0, 6);
-      }
-
-      // Sepeti otomatik doldur
-      estimateCart = matched.filter(p => p.in_stock !== false);
-      if (estimateCart.length === 0) {
-        estimateCart = matched;
-      }
-
-      resultBox.classList.remove('hidden');
-      note.classList.remove('hidden');
-
-      if (estimateCart.length > 0) {
-        note.textContent = lang === 'ka'
-          ? `${model} — ნაპოვნია ${estimateCart.length} სავარაუდო ნაწილი ჩვენს ბაზაში. შეგიძლიათ წაშალოთ ან დაამატოთ ნაწილები კალათაში.`
-          : `${model} — found ${estimateCart.length} estimated parts from our catalog. You can remove or add parts below.`;
-      } else {
-        note.textContent = lang === 'ka'
-          ? `ამ მოდელისთვის (${model}) ბაზაში ნაწილები ვერ მოიძებნა.`
-          : `No parts found in catalog for ${model}.`;
-      }
-
-      populateAddPartSelect();
-      renderEstimateCart();
-    }
-
     function populateAddPartSelect() {
       const model = document.getElementById('estModelSelect')?.value;
       const sel = document.getElementById('estAddSelect');
@@ -834,7 +705,6 @@
       const part = allParts.find(p => String(p.id) === String(sel.value));
       if (!part) return;
       estimateCart.push(part);
-      document.getElementById('estResultBox').classList.remove('hidden');
       renderEstimateCart();
     }
 
@@ -878,57 +748,6 @@
         `გამარჯობა, სავარაუდო ნაწილების შეკვეთა:\nმოდელი: ${model}\nVIN: ${vin || '-'}\n${lines.join('\n')}\nჯამი: ${total} ₾`
       );
       window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${msg}`, '_blank');
-    }
-
-    // ADMIN
-    function openAdminModal() {
-      document.getElementById('adminModal').classList.remove('hidden');
-    }
-
-    function closeAdminModal() {
-      document.getElementById('adminModal').classList.add('hidden');
-    }
-
-    function verifyAdmin() {
-      const pass = document.getElementById('adminPassInput').value;
-      if (pass === ADMIN_PASSWORD) {
-        isAdminLoggedIn = true;
-        document.getElementById('adminLoginBox').classList.add('hidden');
-        document.getElementById('adminForm').classList.remove('hidden');
-      } else {
-        alert('Wrong password');
-      }
-    }
-
-    async function saveNewPart(e) {
-      e.preventDefault();
-      if (!isAdminLoggedIn) return;
-      const btn = document.getElementById('saveBtn');
-      btn.disabled = true;
-      btn.textContent = 'Saving...';
-      try {
-        const oem = document.getElementById('pOem').value.trim();
-        const payload = {
-          name_en: document.getElementById('pNameEn').value.trim(),
-          name_ka: document.getElementById('pNameKa').value.trim(),
-          model: document.getElementById('pModel').value,
-          condition: document.getElementById('pCond').value,
-          oem: oem,
-          price: Number(document.getElementById('pPrice').value || 0),
-          in_stock: document.getElementById('pInStock').checked,
-          image_url: oem ? `images/${oem}.jpg` : ''
-        };
-        const { error } = await sb.from('parts').insert([payload]);
-        if (error) throw error;
-        document.getElementById('adminForm').reset();
-        closeAdminModal();
-        await loadParts();
-      } catch (err) {
-        alert('Error: ' + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Save to Database';
-      }
     }
 
     loadParts();
