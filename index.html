@@ -185,6 +185,11 @@
 
           <div id="estCartList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
 
+          <div id="estMissingBox" class="hidden p-3 rounded-lg bg-amber-500/10 border border-amber-500/40 text-xs">
+            <div class="font-bold text-amber-300 mb-1.5" data-i18n="estMissingTitle">დამატებით საჭიროა (მარაგში არ არის):</div>
+            <ul id="estMissingList" class="space-y-1 text-amber-100"></ul>
+          </div>
+
           <div class="pt-3 border-t border-slate-800 flex flex-col sm:flex-row gap-2">
             <select id="estAddSelect" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs"></select>
             <button type="button" onclick="addPartToEstimate()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 text-xs font-bold whitespace-nowrap" data-i18n="estAddBtn">+ ნაწილის დამატება</button>
@@ -311,6 +316,7 @@
     let lang = 'ka';
     let allParts = [];
     let estimateCart = [];
+    let estimateMissingParts = [];
     let uploadedImages = [];
 
     const i18n = {
@@ -332,6 +338,7 @@
         estPhoto: 'Photos (1–3 files, max 5MB)',
         estRunBtn: 'Estimate',
         estCartTitle: 'Selected Parts Cart',
+        estMissingTitle: 'Also needed (Out of stock):',
         estAddBtn: '+ Add Part',
         estTotalLabel: 'Total Price:',
         srvTitle: 'IJ Auto Service — Lisi Lake (#56)',
@@ -360,6 +367,7 @@
         estPhoto: 'ფოტოები (1–3 ცალი, მაქს. 5MB)',
         estRunBtn: 'შეფასება',
         estCartTitle: 'ნაწილების კალათა',
+        estMissingTitle: 'დამატებით საჭიროა (მარაგში არ არის):',
         estAddBtn: '+ ნაწილის დამატება',
         estTotalLabel: 'ჯამური ფასი:',
         srvTitle: 'IJ ავტოსერვისი — ლისის ტბა (#56)',
@@ -712,8 +720,8 @@
       if (uploadedImages.length > 0) {
         const payloads = await Promise.all(uploadedImages.slice(0, 3).map(fileToBase64Payload));
         const partsPayload = modelForApi
-          ? allParts.filter(p => p.model === modelForApi).slice(0, 120)
-          : allParts.slice(0, 160);
+          ? allParts.filter(p => p.model === modelForApi).slice(0, 180)
+          : allParts.slice(0, 220);
 
         for (const url of endpoints) {
           try {
@@ -750,7 +758,7 @@
         ? aiResult.zones
         : ['auto'];
 
-      const maxIds = severity === 'minor' ? 2 : severity === 'moderate' ? 4 : 6;
+      const maxIds = severity === 'minor' ? 2 : severity === 'moderate' ? 6 : 10;
       const byId = new Map(allParts.map(p => [String(p.id), p]));
 
       let picked = [];
@@ -781,6 +789,8 @@
       }
 
       estimateCart = picked.slice(0, maxIds);
+      estimateMissingParts = Array.isArray(aiResult?.missing_parts) ? aiResult.missing_parts : [];
+
       if (targetModel && modelSelect) {
         modelSelect.value = targetModel;
         populateAddPartSelect();
@@ -836,6 +846,8 @@
       const listEl = document.getElementById('estCartList');
       const totalEl = document.getElementById('estTotalPrice');
       const countEl = document.getElementById('estTotalCount');
+      const missingBox = document.getElementById('estMissingBox');
+      const missingList = document.getElementById('estMissingList');
       if (!listEl) return;
 
       let total = 0;
@@ -854,6 +866,21 @@
           </div>
         `;
       }).join('');
+
+      if (missingBox && missingList) {
+        if (estimateMissingParts.length > 0) {
+          missingBox.classList.remove('hidden');
+          const outText = lang === 'ka' ? 'მარაგში არ არის' : 'Out of stock';
+          missingList.innerHTML = estimateMissingParts.map(m => {
+            const label = lang === 'ka' ? (m.name_ka || m.name_en) : (m.name_en || m.name_ka);
+            return `<li>• ${label} — <span class="text-amber-300 font-semibold">${outText}</span></li>`;
+          }).join('');
+        } else {
+          missingBox.classList.add('hidden');
+          missingList.innerHTML = '';
+        }
+      }
+
       totalEl.textContent = `${total} ₾`;
       countEl.textContent = `${estimateCart.length} ${lang === 'ka' ? 'ნაწილი' : 'parts'}`;
     }
@@ -862,11 +889,20 @@
       const model = document.getElementById('estModelSelect').value;
       const vin = document.getElementById('estVinInput').value.trim();
       const lines = estimateCart.map(p => `- ${p.name_ka || p.name_en} (OEM: ${p.oem || '-'}) — ${p.price || 0} ₾`);
+      const missingLines = estimateMissingParts.map(m => `- ${m.name_ka || m.name_en} (მარაგში არ არის)`);
       const total = estimateCart.reduce((s, p) => s + Number(p.price || 0), 0);
-      const msg = encodeURIComponent(
-        `გამარჯობა, სავარაუდო ნაწილების შეკვეთა:\nმოდელი: ${model}\nVIN: ${vin || '-'}\n${lines.join('\n')}\nჯამი: ${total} ₾`
-      );
-      window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${msg}`, '_blank');
+      const msgParts = [
+        `გამარჯობა, სავარაუდო ნაწილების შეკვეთა:`,
+        `მოდელი: ${model}`,
+        `VIN: ${vin || '-'}`,
+        ...lines
+      ];
+      if (missingLines.length > 0) {
+        msgParts.push(`\nდამატებით საჭიროა (მარაგში არ არის):`);
+        msgParts.push(...missingLines);
+      }
+      msgParts.push(`\nჯამი: ${total} ₾`);
+      window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(msgParts.join('\n'))}`, '_blank');
     }
 
     loadParts();
