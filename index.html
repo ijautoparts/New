@@ -293,8 +293,8 @@
     const WHATSAPP_PHONE = '995557664680';
     const STORE_ADDRESS = 'ლისის ტრასა, ლეო კვაჭაძის 56, 0163 Tbilisi';
 
-    // Netlify aktifse kendi fonksiyon URL'ni yaz; boş kalırsa aynı domaindeki /.netlify/functions/estimate dener.
-    const ESTIMATE_ENDPOINT = 'https://ijautoparts.netlify.app/.netlify/functions/estimate';
+    // Cloudflare Worker endpoint
+    const ESTIMATE_ENDPOINT = 'https://ij-estimate.fordfusiontbilisi.workers.dev/';
 
     const MODEL_ORDER = [
       'Ford Fusion',
@@ -715,7 +715,7 @@
       }
 
       let aiResult = null;
-      const endpoints = [ESTIMATE_ENDPOINT, '/.netlify/functions/estimate'].filter(Boolean);
+      const endpoints = [ESTIMATE_ENDPOINT].filter(Boolean);
 
       if (uploadedImages.length > 0) {
         const payloads = await Promise.all(uploadedImages.slice(0, 3).map(fileToBase64Payload));
