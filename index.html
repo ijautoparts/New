@@ -83,7 +83,7 @@
   <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur border-b border-slate-800">
     <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
       <div onclick="resetToHome()" class="flex items-center gap-3 cursor-pointer group select-none" title="Home / მთავარი">
-        <img src="netlify/functions/logo.png.jpg" alt="IJAUTOPARTS.GE Logo" class="w-10 h-10 rounded-xl object-contain">
+        <img src="netlify/functions/logo.png.jpg" alt="IJAUTOPARTS.GE Logo" onclick="event.stopPropagation(); openLightbox(this.src)" class="w-10 h-10 rounded-xl object-contain cursor-zoom-in">
         <div>
           <h1 class="font-extrabold text-xl tracking-tight text-white">IJAUTOPARTS<span class="text-blue-500">.GE</span></h1>
           <p class="text-xs text-slate-400" data-i18n="subtitle">თბილისი • ლისის ტბა, ლ. კვაჭაძის #56</p>
@@ -114,7 +114,6 @@
           placeholder="Search part name or OEM / ძებნა (მაგ: ტესლა მოდელ 3 წინა ფარი)..."
           class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500"
         />
-        <!-- CANLI ARAMA ÖNERİ LİSTESİ -->
         <div id="searchDropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 z-50 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-h-80 overflow-y-auto divide-y divide-slate-800"></div>
       </div>
 
@@ -133,7 +132,7 @@
       </select>
     </div>
 
-    <!-- DAMAGE PHOTO ESTIMATOR (1-3 PHOTOS + VIN, NO ZONE NEEDED) -->
+    <!-- DAMAGE PHOTO ESTIMATOR (1-3 PHOTOS + VIN, AUTO MODEL) -->
     <div class="mb-8 bg-slate-900/80 border border-blue-500/30 rounded-2xl p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-3 cursor-pointer" onclick="toggleEstimator()">
         <div>
@@ -141,7 +140,7 @@
             <span>🧮</span>
             <span data-i18n="estTitle">დაზიანების კალკულატორი და შეფასება (1–3 ფოტო)</span>
           </h2>
-          <p class="text-xs text-slate-400 mt-0.5" data-i18n="estDesc">აირჩიეთ მოდელი, ატვირთეთ ფოტოები (სურვილისამებრ) და დაამატეთ საჭირო ნაწილები ზუსტი ფასის დასათვლელად.</p>
+          <p class="text-xs text-slate-400 mt-0.5" data-i18n="estDesc">აირჩიეთ მოდელი ან დატოვეთ ავტომატური, ატვირთეთ ფოტოები და შეადგინეთ ზუსტი კალათა.</p>
         </div>
         <button type="button" id="estToggleBtn" class="px-4 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-xs font-bold transition" data-i18n="estOpen">გახსნა</button>
       </div>
@@ -151,6 +150,7 @@
           <div>
             <label class="block text-xs text-slate-400 mb-1" data-i18n="estModel">ავტომობილის მოდელი</label>
             <select id="estModelSelect" onchange="populateAddPartSelect()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm">
+              <option value="AUTO" selected>ავტომატური / Auto-detect</option>
               <option value="Ford Fusion">Ford Fusion</option>
               <option value="Tesla Model 3 (2018-2023)">Tesla Model 3 (2018-2023)</option>
               <option value="Tesla Model 3 Highland (2023-2026)">Tesla Model 3 Highland (2023-2026)</option>
@@ -170,7 +170,7 @@
 
         <div id="estPreviewRow" class="hidden flex flex-wrap items-center gap-3">
           <div id="estThumbs" class="flex flex-wrap gap-2"></div>
-          <button type="button" onclick="autoEstimateByModel()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition" data-i18n="estRunBtn">
+          <button type="button" id="estRunBtnEl" onclick="autoEstimateByModel()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition" data-i18n="estRunBtn">
             შეფასება
           </button>
         </div>
@@ -193,7 +193,7 @@
           <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div>
               <div class="text-xs text-slate-400" data-i18n="estTotalLabel">ჯამური ფასი:</div>
-              <div id="estTotalPrice" class="text-2xl font-extrabold text-white">0 ₾</div>
+              <div id="estTotalPrice" class="text-2xl font-extrabold text-white whitespace-nowrap">0 ₾</div>
             </div>
             <div class="flex gap-2 flex-wrap">
               <button type="button" onclick="sendEstimateWhatsApp()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold transition" data-i18n="orderWa">შეკვეთა WhatsApp-ზე</button>
@@ -288,6 +288,9 @@
     const WHATSAPP_PHONE = '995557664680';
     const STORE_ADDRESS = 'ლისის ტრასა, ლეო კვაჭაძის 56, 0163 Tbilisi';
 
+    // Netlify aktifse kendi fonksiyon URL'ni yaz; boş kalırsa aynı domaindeki /.netlify/functions/estimate dener.
+    const ESTIMATE_ENDPOINT = 'https://ijautoparts.netlify.app/.netlify/functions/estimate';
+
     const MODEL_ORDER = [
       'Ford Fusion',
       'Tesla Model 3 (2018-2023)',
@@ -295,6 +298,8 @@
       'Tesla Model Y',
       'Ford Mustang Mach-E'
     ];
+
+    const STRUCTURAL_RE = /balka|ბალკა|reinforcement|beam|ekran|ეკრანი|support|core|radiator|absorber|აბსორბერ/i;
 
     function getModelRank(model) {
       const idx = MODEL_ORDER.indexOf(model);
@@ -319,7 +324,7 @@
         askWa: 'Ask on WhatsApp',
         callNow: 'Call',
         estTitle: 'Parts Cost Calculator (1–3 Photos)',
-        estDesc: 'Select your model, optionally attach photos, and add the exact parts you need for an accurate total.',
+        estDesc: 'Select a model or leave Auto, attach photos, and build an accurate cart.',
         estOpen: 'Open',
         estClose: 'Close',
         estModel: 'Car Model',
@@ -347,7 +352,7 @@
         askWa: 'მოწერა WhatsApp-ზე',
         callNow: 'დარეკვა',
         estTitle: 'დაზიანების კალკულატორი და შეფასება (1–3 ფოტო)',
-        estDesc: 'აირჩიეთ მოდელი, ატვირთეთ ფოტოები (სურვილისამებრ) და დაამატეთ საჭირო ნაწილები ზუსტი ფასის დასათვლელად.',
+        estDesc: 'აირჩიეთ მოდელი ან დატოვეთ ავტომატური, ატვირთეთ ფოტოები და შეადგინეთ ზუსტი კალათა.',
         estOpen: 'გახსნა',
         estClose: 'დახურვა',
         estModel: 'ავტომობილის მოდელი',
@@ -398,7 +403,6 @@
     function matchesSmartSearch(part, rawQuery) {
       const q = (rawQuery || '').trim().toLowerCase();
       if (!q) return true;
-
       const haystack = [
         part.name_en || '',
         part.name_ka || '',
@@ -406,13 +410,11 @@
         part.oem || '',
         part.condition || ''
       ].join(' ').toLowerCase();
-
       const tokens = q.split(/\s+/).filter(Boolean);
       return tokens.every(token => {
         if (haystack.includes(token)) return true;
         const syns = SEARCH_SYNONYMS[token];
-        if (syns && syns.some(s => haystack.includes(s))) return true;
-        return false;
+        return syns ? syns.some(s => haystack.includes(s)) : false;
       });
     }
 
@@ -439,49 +441,36 @@
         });
       });
 
-      const matchedParts = allParts
-        .filter(p => matchesSmartSearch(p, q))
-        .slice(0, 12);
-
+      const matchedParts = allParts.filter(p => matchesSmartSearch(p, q)).slice(0, 12);
       if (matchedModels.length === 0 && matchedParts.length === 0) {
         dropdown.classList.add('hidden');
         dropdown.innerHTML = '';
         return;
       }
 
-      let html = '';
+      let html = matchedModels.map(m => {
+        const safeModel = m.replace(/'/g, "\\'");
+        return `<button type="button" onclick="selectSuggestionModel('${safeModel}')" class="w-full text-left px-4 py-2.5 hover:bg-slate-800 flex items-center justify-between gap-2 text-xs transition">
+          <span class="font-bold text-blue-400">🚗 ${m}</span>
+          <span class="text-slate-500">${lang === 'ka' ? 'მოდელი' : 'Model'}</span>
+        </button>`;
+      }).join('');
 
-      if (matchedModels.length > 0) {
-        html += matchedModels.map(m => {
-          const safeModel = m.replace(/'/g, "\\'");
-          return `
-            <button type="button" onclick="selectSuggestionModel('${safeModel}')" class="w-full text-left px-4 py-2.5 hover:bg-slate-800 flex items-center justify-between gap-2 text-xs transition">
-              <span class="font-bold text-blue-400">🚗 ${m}</span>
-              <span class="text-slate-500">${lang === 'ka' ? 'მოდელი' : 'Model'}</span>
-            </button>
-          `;
-        }).join('');
-      }
-
-      if (matchedParts.length > 0) {
-        html += matchedParts.map(p => {
-          const title = lang === 'ka' ? (p.name_ka || p.name_en || '') : (p.name_en || p.name_ka || '');
-          const searchVal = (title || p.oem || '').replace(/'/g, "\\'");
-          const badgeClass = p.in_stock ? 'text-emerald-400' : 'text-rose-400';
-          return `
-            <button type="button" onclick="selectSuggestionPart('${searchVal}')" class="w-full text-left px-4 py-2.5 hover:bg-slate-800 flex items-center justify-between gap-3 text-xs transition">
-              <div class="min-w-0">
-                <div class="font-semibold text-white truncate">${title}</div>
-                <div class="text-[11px] text-slate-400 truncate">${p.model || ''}${p.oem ? ` • OEM: ${p.oem}` : ''}</div>
-              </div>
-              <div class="text-right whitespace-nowrap">
-                <div class="font-bold text-white">${p.price || 0} ₾</div>
-                <div class="text-[10px] ${badgeClass}">${p.in_stock ? i18n[lang].inStock : i18n[lang].outStock}</div>
-              </div>
-            </button>
-          `;
-        }).join('');
-      }
+      html += matchedParts.map(p => {
+        const title = lang === 'ka' ? (p.name_ka || p.name_en || '') : (p.name_en || p.name_ka || '');
+        const searchVal = (title || p.oem || '').replace(/'/g, "\\'");
+        const badgeClass = p.in_stock ? 'text-emerald-400' : 'text-rose-400';
+        return `<button type="button" onclick="selectSuggestionPart('${searchVal}')" class="w-full text-left px-4 py-2.5 hover:bg-slate-800 flex items-center justify-between gap-3 text-xs transition">
+          <div class="min-w-0">
+            <div class="font-semibold text-white truncate">${title}</div>
+            <div class="text-[11px] text-slate-400 truncate">${p.model || ''}${p.oem ? ` • OEM: ${p.oem}` : ''}</div>
+          </div>
+          <div class="text-right whitespace-nowrap">
+            <div class="font-bold text-white">${p.price || 0} ₾</div>
+            <div class="text-[10px] ${badgeClass}">${p.in_stock ? i18n[lang].inStock : i18n[lang].outStock}</div>
+          </div>
+        </button>`;
+      }).join('');
 
       dropdown.innerHTML = html;
       dropdown.classList.remove('hidden');
@@ -516,22 +505,16 @@
         img.parentElement?.classList.add('hidden');
         return;
       }
-
       const cleanSrc = currentSrc.split('?')[0];
       const dotIndex = cleanSrc.lastIndexOf('.');
       const basePath = dotIndex !== -1 ? cleanSrc.substring(0, dotIndex) : cleanSrc;
-
       let step = parseInt(img.getAttribute('data-ext-step') || '0', 10);
-      while (step < exts.length && (basePath + exts[step]) === cleanSrc) {
-        step++;
-      }
-
+      while (step < exts.length && (basePath + exts[step]) === cleanSrc) step++;
       if (step >= exts.length) {
         img.onerror = null;
         img.parentElement?.classList.add('hidden');
         return;
       }
-
       img.setAttribute('data-ext-step', String(step + 1));
       img.src = basePath + exts[step];
     }
@@ -650,7 +633,7 @@
               ${imgBlock}
             </div>
             <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
-              <div class="text-lg font-extrabold text-white">${p.price || 0} ₾</div>
+              <div class="text-lg font-extrabold text-white whitespace-nowrap">${p.price || 0} ₾</div>
               <a href="https://wa.me/${WHATSAPP_PHONE}?text=${waText}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold whitespace-nowrap transition">
                 ${p.in_stock ? i18n[lang].orderWa : i18n[lang].askWa}
               </a>
@@ -677,6 +660,18 @@
       btn.textContent = isHidden ? i18n[lang].estOpen : i18n[lang].estClose;
     }
 
+    function fileToBase64Payload(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve({
+          mimeType: file.type || 'image/jpeg',
+          base64: String(reader.result || '')
+        });
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
     function handleEstimatePhotos(e) {
       const files = Array.from(e.target.files || []).slice(0, 3);
       uploadedImages = files;
@@ -695,36 +690,130 @@
       document.getElementById('estPreviewRow').classList.toggle('hidden', files.length === 0);
     }
 
-    function autoEstimateByModel() {
-      const model = document.getElementById('estModelSelect')?.value;
-      if (!model || !allParts.length) return;
-
-      const modelParts = allParts.filter(p => (p.model || '').toLowerCase().includes(model.split(' ')[0].toLowerCase()));
-      const pool = modelParts.length ? modelParts : allParts;
-
-      const preferred = pool.filter(p =>
-        /bumper|ბამპერი|headlight|ფარი|taillight|უკანა ფარი|fender|კრილო/i.test(`${p.name_ka || ''} ${p.name_en || ''}`)
-      );
-      const picks = (preferred.length ? preferred : pool).slice(0, 2);
-
-      estimateCart = [...picks];
+    async function autoEstimateByModel() {
+      const modelSelect = document.getElementById('estModelSelect');
+      const vinInput = document.getElementById('estVinInput');
       const note = document.getElementById('estAiNoteBox');
-      if (note) {
-        note.classList.remove('hidden');
-        note.textContent = lang === 'ka'
-          ? `ავტომატური საწყისი გათვლა (${model}) — საჭიროებისამებრ წაშალეთ ან დაამატეთ ნაწილები.`
-          : `Initial estimate (${model}) — remove or add parts as needed.`;
+      const btn = document.getElementById('estRunBtnEl');
+      if (!allParts.length) return;
+
+      const selectedModel = modelSelect?.value || 'AUTO';
+      const modelForApi = selectedModel === 'AUTO' ? '' : selectedModel;
+      const vin = (vinInput?.value || '').trim();
+
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('opacity-60');
+      }
+
+      let aiResult = null;
+      const endpoints = [ESTIMATE_ENDPOINT, '/.netlify/functions/estimate'].filter(Boolean);
+
+      if (uploadedImages.length > 0) {
+        const payloads = await Promise.all(uploadedImages.slice(0, 3).map(fileToBase64Payload));
+        const partsPayload = modelForApi
+          ? allParts.filter(p => p.model === modelForApi).slice(0, 120)
+          : allParts.slice(0, 160);
+
+        for (const url of endpoints) {
+          try {
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                images: payloads,
+                model: modelForApi,
+                zone: 'auto',
+                vin,
+                parts: partsPayload
+              })
+            });
+            if (res.ok) {
+              aiResult = await res.json();
+              break;
+            }
+          } catch (e) {
+            console.warn('Estimate endpoint unavailable:', url, e);
+          }
+        }
+      }
+
+      const targetModel = (aiResult?.detected_model && MODEL_ORDER.includes(aiResult.detected_model))
+        ? aiResult.detected_model
+        : modelForApi;
+
+      const severity = ['minor', 'moderate', 'severe'].includes(aiResult?.severity)
+        ? aiResult.severity
+        : 'moderate';
+
+      const zones = Array.isArray(aiResult?.zones) && aiResult.zones.length
+        ? aiResult.zones
+        : ['auto'];
+
+      const maxIds = severity === 'minor' ? 2 : severity === 'moderate' ? 4 : 6;
+      const byId = new Map(allParts.map(p => [String(p.id), p]));
+
+      let picked = [];
+      const seen = new Set();
+
+      if (Array.isArray(aiResult?.selected_ids)) {
+        for (const id of aiResult.selected_ids) {
+          const key = String(id);
+          if (seen.has(key)) continue;
+          const part = byId.get(key);
+          if (!part) continue;
+          if (targetModel && part.model !== targetModel) continue;
+          if (severity === 'minor' && STRUCTURAL_RE.test(`${part.name_ka || ''} ${part.name_en || ''} ${part.oem || ''}`)) continue;
+          seen.add(key);
+          picked.push(part);
+          if (picked.length >= maxIds) break;
+        }
+      }
+
+      if (!picked.length && targetModel) {
+        const pool = allParts.filter(p => p.model === targetModel);
+        const outer = pool.filter(p =>
+          severity === 'minor'
+            ? !STRUCTURAL_RE.test(`${p.name_ka || ''} ${p.name_en || ''}`)
+            : /bumper|ბამპერი|headlight|ფარი|taillight|უკანა ფარი|fender|კრილო|door|კარი/i.test(`${p.name_ka || ''} ${p.name_en || ''}`)
+        );
+        picked = (outer.length ? outer : pool).slice(0, severity === 'minor' ? 1 : 2);
+      }
+
+      estimateCart = picked.slice(0, maxIds);
+      if (targetModel && modelSelect) {
+        modelSelect.value = targetModel;
+        populateAddPartSelect();
       }
       renderEstimateCart();
+
+      if (note) {
+        note.classList.remove('hidden');
+        const summary = lang === 'ka' ? aiResult?.note_ka : aiResult?.note_en;
+        const zoneText = zones.join(', ');
+        const prefix = lang === 'ka'
+          ? `შეფასება (${targetModel || 'ავტო'}, ${zoneText}, ${severity})`
+          : `Estimate (${targetModel || 'Auto'}, ${zoneText}, ${severity})`;
+        note.textContent = summary
+          ? `${prefix}: ${summary}`
+          : `${prefix} — საჭიროებისამებრ წაშალეთ ან დაამატეთ ნაწილები.`;
+      }
+
+      if (btn) {
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+      }
     }
 
     function populateAddPartSelect() {
-      const model = document.getElementById('estModelSelect')?.value || '';
+      const model = document.getElementById('estModelSelect')?.value || 'AUTO';
       const sel = document.getElementById('estAddSelect');
       if (!sel) return;
-      const exact = allParts.filter(p => p.model === model);
-      const list = exact.length ? exact : allParts;
-      sel.innerHTML = list.map(p =>
+      const list = (!model || model === 'AUTO')
+        ? allParts
+        : allParts.filter(p => p.model === model);
+      const source = list.length ? list : allParts;
+      sel.innerHTML = source.map(p =>
         `<option value="${p.id}">${p.name_ka || p.name_en} (${p.oem || '-'}) — ${p.price || 0} ₾</option>`
       ).join('');
     }
@@ -754,11 +843,11 @@
         total += Number(p.price || 0);
         return `
           <div class="flex items-center justify-between gap-2 bg-slate-900 px-3 py-2 rounded-lg text-xs">
-            <div>
-              <div class="font-bold text-white">${lang === 'ka' ? (p.name_ka || p.name_en) : (p.name_en || p.name_ka)}</div>
-              <div class="text-slate-400">${p.oem || ''}</div>
+            <div class="min-w-0">
+              <div class="font-bold text-white truncate">${lang === 'ka' ? (p.name_ka || p.name_en) : (p.name_en || p.name_ka)}</div>
+              <div class="text-slate-400 font-mono">${p.oem || ''}</div>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 whitespace-nowrap">
               <span class="font-bold text-emerald-400">${p.price || 0} ₾</span>
               <button onclick="removeFromEstimate(${idx})" class="text-rose-400 hover:text-rose-300 font-bold">&times;</button>
             </div>
