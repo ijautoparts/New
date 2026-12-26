@@ -190,8 +190,20 @@
             <ul id="estMissingList" class="space-y-1 text-amber-100"></ul>
           </div>
 
+          <!-- SEARCHABLE EMPTY ADD-PART INPUT -->
           <div class="pt-3 border-t border-slate-800 flex flex-col sm:flex-row gap-2">
-            <select id="estAddSelect" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs"></select>
+            <div class="relative flex-1">
+              <input
+                id="estAddSearch"
+                type="text"
+                autocomplete="off"
+                oninput="handleEstAddSearch()"
+                onfocus="handleEstAddSearch()"
+                placeholder="თუ ზემოთ ნაწილი აკლია, ჩაწერეთ და დაამატეთ აქედან..."
+                class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-emerald-500"
+              />
+              <div id="estAddDropdown" class="hidden absolute left-0 right-0 bottom-full mb-1 z-50 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl max-h-60 overflow-y-auto divide-y divide-slate-800"></div>
+            </div>
             <button type="button" onclick="addPartToEstimate()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 text-xs font-bold whitespace-nowrap" data-i18n="estAddBtn">+ ნაწილის დამატება</button>
           </div>
 
@@ -318,6 +330,7 @@
     let estimateCart = [];
     let estimateMissingParts = [];
     let uploadedImages = [];
+    let selectedAddPartId = null;
 
     const i18n = {
       en: {
@@ -340,6 +353,7 @@
         estCartTitle: 'Selected Parts Cart',
         estMissingTitle: 'Also needed (Out of stock):',
         estAddBtn: '+ Add Part',
+        estAddPlaceholder: 'If a part is missing above, type to search and add here...',
         estTotalLabel: 'Total Price:',
         srvTitle: 'IJ Auto Service — Lisi Lake (#56)',
         srvDesc: 'Professional maintenance, diagnostics, and installation of parts purchased at our store.',
@@ -369,6 +383,7 @@
         estCartTitle: 'ნაწილების კალათა',
         estMissingTitle: 'დამატებით საჭიროა (მარაგში არ არის):',
         estAddBtn: '+ ნაწილის დამატება',
+        estAddPlaceholder: 'თუ ზემოთ ნაწილი აკლია, ჩაწერეთ და დაამატეთ აქედან...',
         estTotalLabel: 'ჯამური ფასი:',
         srvTitle: 'IJ ავტოსერვისი — ლისის ტბა (#56)',
         srvDesc: 'სავალი ნაწილის შეკეთება, დიაგნოსტიკა, ზეთის შეცვლა და ჩვენთან ნაყიდი ნაწილების მონტაჟი.',
@@ -504,6 +519,11 @@
       if (input && dropdown && !input.contains(e.target) && !dropdown.contains(e.target)) {
         dropdown.classList.add('hidden');
       }
+      const addInput = document.getElementById('estAddSearch');
+      const addDrop = document.getElementById('estAddDropdown');
+      if (addInput && addDrop && !addInput.contains(e.target) && !addDrop.contains(e.target)) {
+        addDrop.classList.add('hidden');
+      }
     });
 
     function handlePartImgError(img) {
@@ -567,6 +587,8 @@
         const key = el.getAttribute('data-i18n');
         if (i18n[lang][key]) el.textContent = i18n[lang][key];
       });
+      const addInput = document.getElementById('estAddSearch');
+      if (addInput) addInput.placeholder = i18n[lang].estAddPlaceholder;
       renderParts();
       renderEstimateCart();
     }
@@ -816,24 +838,80 @@
     }
 
     function populateAddPartSelect() {
+      const input = document.getElementById('estAddSearch');
+      const dropdown = document.getElementById('estAddDropdown');
+      selectedAddPartId = null;
+      if (input) input.value = '';
+      if (dropdown) {
+        dropdown.classList.add('hidden');
+        dropdown.innerHTML = '';
+      }
+    }
+
+    function handleEstAddSearch() {
+      const input = document.getElementById('estAddSearch');
+      const dropdown = document.getElementById('estAddDropdown');
+      if (!input || !dropdown) return;
+
+      const q = (input.value || '').trim();
       const model = document.getElementById('estModelSelect')?.value || 'AUTO';
-      const sel = document.getElementById('estAddSelect');
-      if (!sel) return;
-      const list = (!model || model === 'AUTO')
+      const source = (!model || model === 'AUTO')
         ? allParts
         : allParts.filter(p => p.model === model);
-      const source = list.length ? list : allParts;
-      sel.innerHTML = source.map(p =>
-        `<option value="${p.id}">${p.name_ka || p.name_en} (${p.oem || '-'}) — ${p.price || 0} ₾</option>`
-      ).join('');
+      const list = source.length ? source : allParts;
+
+      const matches = q
+        ? list.filter(p => matchesSmartSearch(p, q)).slice(0, 15)
+        : list.slice(0, 15);
+
+      if (matches.length === 0) {
+        dropdown.innerHTML = `<div class="px-3 py-2.5 text-xs text-slate-400">${lang === 'ka' ? 'ნაწილი ვერ მოიძებნა' : 'No matching part found'}</div>`;
+        dropdown.classList.remove('hidden');
+        return;
+      }
+
+      dropdown.innerHTML = matches.map(p => {
+        const title = lang === 'ka' ? (p.name_ka || p.name_en || '') : (p.name_en || p.name_ka || '');
+        return `<button type="button" onclick="pickEstAddPart('${String(p.id).replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 hover:bg-slate-800 flex items-center justify-between gap-2 text-xs transition">
+          <div class="min-w-0">
+            <div class="font-semibold text-white truncate">${title}</div>
+            <div class="text-[10px] text-slate-400 font-mono truncate">${p.oem || '-'}</div>
+          </div>
+          <span class="font-bold text-emerald-400 whitespace-nowrap">${p.price || 0} ₾</span>
+        </button>`;
+      }).join('');
+      dropdown.classList.remove('hidden');
+    }
+
+    function pickEstAddPart(partId) {
+      const part = allParts.find(p => String(p.id) === String(partId));
+      if (!part) return;
+      selectedAddPartId = part.id;
+      const input = document.getElementById('estAddSearch');
+      const dropdown = document.getElementById('estAddDropdown');
+      const title = lang === 'ka' ? (part.name_ka || part.name_en || '') : (part.name_en || part.name_ka || '');
+      if (input) input.value = `${title} (${part.oem || '-'}) — ${part.price || 0} ₾`;
+      if (dropdown) dropdown.classList.add('hidden');
     }
 
     function addPartToEstimate() {
-      const sel = document.getElementById('estAddSelect');
-      if (!sel || !sel.value) return;
-      const part = allParts.find(p => String(p.id) === String(sel.value));
+      let part = null;
+      if (selectedAddPartId !== null) {
+        part = allParts.find(p => String(p.id) === String(selectedAddPartId));
+      } else {
+        const q = (document.getElementById('estAddSearch')?.value || '').trim();
+        if (!q) return;
+        const model = document.getElementById('estModelSelect')?.value || 'AUTO';
+        const source = (!model || model === 'AUTO')
+          ? allParts
+          : allParts.filter(p => p.model === model);
+        part = (source.length ? source : allParts).find(p => matchesSmartSearch(p, q));
+      }
       if (!part) return;
       estimateCart.push(part);
+      selectedAddPartId = null;
+      const input = document.getElementById('estAddSearch');
+      if (input) input.value = '';
       renderEstimateCart();
     }
 
