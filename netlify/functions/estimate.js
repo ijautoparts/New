@@ -76,14 +76,14 @@ exports.handler = async (event) => {
       }
     }
 
-    const partsList = Array.isArray(parts) ? parts.slice(0, 180) : [];
+    const partsList = Array.isArray(parts) ? parts.slice(0, 220) : [];
     const partById = new Map(partsList.map(p => [String(p.id), p]));
 
     const catalogText = partsList.map(p =>
       `ID:${p.id} | Model:${p.model} | EN:${p.name_en || ''} | KA:${p.name_ka || ''} | OEM:${p.oem || '-'} | Price:${p.price || 0} GEL`
     ).join('\n');
 
-    const prompt = `You are a strict automotive damage & parts estimator for IJ AutoParts in Tbilisi.
+    const prompt = `You are an expert automotive damage & parts estimator for IJ AutoParts in Tbilisi.
 Analyze ${selectedImages.length} uploaded accident photo(s).
 User selected model: ${requestedModel || 'NONE (auto-detect strictly from photo/VIN)'}
 Impact area hint (optional): ${zone || 'auto'}
@@ -91,22 +91,29 @@ VIN hint: ${vinHint}
 
 STEP 1 — DETECT MODEL & GENERATION:
 - Allowed models: ${ALLOWED_MODELS.join(', ')}.
-- If user selected NONE, detect the car strictly from photos and VIN. Never default to Ford Fusion when unsure.
-- Distinguish Tesla Model 3 (2018-2023) vs Tesla Model 3 Highland (2023-2026) using VIN + visual cues. Never mix generations.
+- If user selected NONE, detect the car strictly from photos and VIN. NEVER default to Ford Fusion when unsure.
+- Distinguish Tesla Model 3 (2018-2023) vs Tesla Model 3 Highland (2023-2026) using VIN + visual cues (headlights, bumper, fog lights). Pre-Highland has vertical fog light vents and rounder headlights. Highland has slim sharp headlights and no fog lights.
+- Distinguish Tesla Model 3 vs Tesla Model Y (Model Y is a taller crossover SUV with black wheel arch trim).
+- NEVER mix generations or models.
 
-STEP 2 — MULTI-ZONE & SEVERITY ANALYSIS (NO TEMPLATES):
-- Detect ALL visibly damaged areas in "zones" (e.g. ["rear", "trunk", "door", "fender", "rocker"] if a single photo shows rear trunk + rear door + quarter/fender + lower rocker/karniz).
+STEP 2 — MULTI-ZONE & SEVERITY ANALYSIS:
+- Detect ALL visibly damaged areas in "zones" (e.g. ["front", "fender"], ["rear", "trunk", "door"]).
 - Classify "severity":
   - "minor": light scratch, scuff, minor corner rub, intact panels/mounts.
     -> NEVER include structural/internal parts (reinforcement beam/balka, radiator support/ekran, absorber, core support). Max 2 IDs.
   - "moderate": dent, crack, torn bumper cover, broken lamp/mirror, panel alignment issue without major frame crush.
-    -> Prefer outer body/lighting/trim parts matching the visible zones. Structural parts allowed ONLY if clearly exposed/bent. Max 4 IDs.
+    -> Prefer outer body/lighting/trim parts matching the visible zones. Structural parts allowed ONLY if clearly exposed/bent. Max 6 IDs.
   - "severe": heavy crush, collapsed front/rear, detached panels, shifted radiator/frame.
-    -> Include body/panel parts across ALL damaged zones PLUS structural/internal parts from catalog if present (balka/reinforcement, ekran/support, absorber). Max 6 IDs.
+    -> Include body/panel parts across ALL damaged zones PLUS structural/internal parts (balka/reinforcement, ekran/support, absorber). Max 10 IDs.
 
-STEP 3 — SELECT CATALOG IDS:
-- ONLY IDs matching the detected model.
-- NO duplicate IDs, NO price inflation, NO unrelated parts.
+STEP 3 — MATCH IN-STOCK CATALOG IDS ("selected_ids"):
+- ONLY select IDs from the Catalog below that STRICTLY match the detected model and the visible damaged parts.
+- NO duplicate IDs, NO unrelated parts.
+
+STEP 4 — LIST MISSING / OUT-OF-STOCK PARTS ("missing_parts"):
+- List EVERY other part that IS genuinely needed to repair the visible damage (including likely hidden parts on moderate/severe hits like bumper brackets, parking sensors, wiring, radiator/condenser, reinforcement beam, or airbag if deployed/likely) that is NOT found in the matching catalog IDs above.
+- Provide BOTH Georgian name ("name_ka", e.g., "აირბაგი (საჭის / მუხლის)", "წინა ბამპერის ბალკა", "პარკირების სენსორები") and English name ("name_en").
+- Do NOT repeat parts already included in "selected_ids".
 
 Catalog:
 ${catalogText}
@@ -114,11 +121,17 @@ ${catalogText}
 Return STRICT JSON only (no markdown fences):
 {
   "detected_model": "exact allowed model name or empty string",
-  "zones": ["rear", "fender"],
+  "zones": ["front"],
   "severity": "minor|moderate|severe",
   "selected_ids": [123],
+  "missing_parts": [
+    {
+      "name_ka": "ქართული დასახელება",
+      "name_en": "English part name"
+    }
+  ],
   "note_ka": "მოკლე ქართული განმარტება (მოდელი, დაზიანებული ზონები, სიმძიმე და მიზეზი).",
-  "note_en": "Short English explanation of model, visible zones, severity, and selected parts."
+  "note_en": "Short English explanation of model, visible zones, severity, and needed parts."
 }`;
 
     const contentParts = [{ text: prompt }];
@@ -179,6 +192,7 @@ Return STRICT JSON only (no markdown fences):
         zones: ['unknown'],
         severity: 'moderate',
         selected_ids: [],
+        missing_parts: [],
         note_ka: 'წინასწარი ანალიზი ვერ დასრულდა; ნაწილები აირჩიეთ სიიდან.',
         note_en: 'Could not parse AI response; select parts manually.'
       };
@@ -197,7 +211,7 @@ Return STRICT JSON only (no markdown fences):
       : [];
     if (!zonesOut.length) zonesOut.push('unknown');
 
-    const maxIds = severity === 'minor' ? 2 : severity === 'moderate' ? 4 : 6;
+    const maxIds = severity === 'minor' ? 2 : severity === 'moderate' ? 6 : 10;
     const cleanIds = [];
     const seen = new Set();
 
@@ -214,6 +228,16 @@ Return STRICT JSON only (no markdown fences):
       if (cleanIds.length >= maxIds) break;
     }
 
+    const missingParts = Array.isArray(parsed.missing_parts)
+      ? parsed.missing_parts
+          .filter(m => m && (m.name_ka || m.name_en))
+          .map(m => ({
+            name_ka: String(m.name_ka || m.name_en || '').trim(),
+            name_en: String(m.name_en || m.name_ka || '').trim()
+          }))
+          .slice(0, 12)
+      : [];
+
     return {
       statusCode: 200,
       headers: CORS_HEADERS,
@@ -222,6 +246,7 @@ Return STRICT JSON only (no markdown fences):
         zones: zonesOut,
         severity,
         selected_ids: cleanIds,
+        missing_parts: missingParts,
         note_ka: parsed.note_ka || 'წინასწარი შეფასება.',
         note_en: parsed.note_en || 'Preliminary estimate.'
       })
