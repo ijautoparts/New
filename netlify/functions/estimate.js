@@ -19,6 +19,8 @@ const STRUCTURAL_KEYWORDS = [
   'absorber', 'აბსორბერ'
 ];
 
+const ALLOWED_ZONES = ['front', 'rear', 'side', 'trunk', 'door', 'fender', 'rocker', 'unknown'];
+
 function isStructuralPart(part) {
   const hay = `${part.name_en || ''} ${part.name_ka || ''} ${part.oem || ''}`.toLowerCase();
   return STRUCTURAL_KEYWORDS.some(k => hay.includes(k));
@@ -57,7 +59,7 @@ exports.handler = async (event) => {
     }
 
     const selectedImages = images.slice(0, 3);
-    const safeModel = ALLOWED_MODELS.includes(model) ? model : (model || 'Tesla Model 3 (2018-2023)');
+    const requestedModel = ALLOWED_MODELS.includes(model) ? model : '';
 
     // VIN 10th character year detection for Tesla Model 3
     let vinHint = 'Not provided';
@@ -74,8 +76,8 @@ exports.handler = async (event) => {
       }
     }
 
-    const partsList = Array.isArray(parts) ? parts.slice(0, 140) : [];
-    const partById = new Map(partsList.map(p => [p.id, p]));
+    const partsList = Array.isArray(parts) ? parts.slice(0, 180) : [];
+    const partById = new Map(partsList.map(p => [String(p.id), p]));
 
     const catalogText = partsList.map(p =>
       `ID:${p.id} | Model:${p.model} | EN:${p.name_en || ''} | KA:${p.name_ka || ''} | OEM:${p.oem || '-'} | Price:${p.price || 0} GEL`
@@ -83,37 +85,40 @@ exports.handler = async (event) => {
 
     const prompt = `You are a strict automotive damage & parts estimator for IJ AutoParts in Tbilisi.
 Analyze ${selectedImages.length} uploaded accident photo(s).
-User selected model: ${safeModel}
+User selected model: ${requestedModel || 'NONE (auto-detect strictly from photo/VIN)'}
 Impact area hint (optional): ${zone || 'auto'}
 VIN hint: ${vinHint}
 
 STEP 1 — DETECT MODEL & GENERATION:
 - Allowed models: ${ALLOWED_MODELS.join(', ')}.
+- If user selected NONE, detect the car strictly from photos and VIN. Never default to Ford Fusion when unsure.
 - Distinguish Tesla Model 3 (2018-2023) vs Tesla Model 3 Highland (2023-2026) using VIN + visual cues. Never mix generations.
 
-STEP 2 — CLASSIFY DAMAGE SEVERITY:
-- "minor": light scratch, scuff, minor corner rub, intact panels/mounts.
-  -> NEVER include internal/structural parts (reinforcement beam/balka, radiator support/ekran, absorber, brackets). Max 2 IDs.
-- "moderate": dent, crack, torn bumper cover, broken lamp/mirror, panel alignment issue without major frame crush.
-  -> Prefer outer body/lighting parts. Structural parts allowed ONLY if clearly exposed/bent. Max 3 IDs.
-- "severe": heavy crush, collapsed front/rear, detached panels, shifted radiator/frame.
-  -> Include body parts PLUS structural/internal parts from catalog if present (balka/reinforcement, ekran/support, absorber). Max 5 IDs.
+STEP 2 — MULTI-ZONE & SEVERITY ANALYSIS (NO TEMPLATES):
+- Detect ALL visibly damaged areas in "zones" (e.g. ["rear", "trunk", "door", "fender", "rocker"] if a single photo shows rear trunk + rear door + quarter/fender + lower rocker/karniz).
+- Classify "severity":
+  - "minor": light scratch, scuff, minor corner rub, intact panels/mounts.
+    -> NEVER include structural/internal parts (reinforcement beam/balka, radiator support/ekran, absorber, core support). Max 2 IDs.
+  - "moderate": dent, crack, torn bumper cover, broken lamp/mirror, panel alignment issue without major frame crush.
+    -> Prefer outer body/lighting/trim parts matching the visible zones. Structural parts allowed ONLY if clearly exposed/bent. Max 4 IDs.
+  - "severe": heavy crush, collapsed front/rear, detached panels, shifted radiator/frame.
+    -> Include body/panel parts across ALL damaged zones PLUS structural/internal parts from catalog if present (balka/reinforcement, ekran/support, absorber). Max 6 IDs.
 
 STEP 3 — SELECT CATALOG IDS:
-- NO duplicate IDs.
-- Every ID MUST exist in the catalog below.
-- Do NOT inflate price with unrelated parts.
+- ONLY IDs matching the detected model.
+- NO duplicate IDs, NO price inflation, NO unrelated parts.
 
 Catalog:
 ${catalogText}
 
 Return STRICT JSON only (no markdown fences):
 {
-  "detected_model": "${safeModel}",
+  "detected_model": "exact allowed model name or empty string",
+  "zones": ["rear", "fender"],
   "severity": "minor|moderate|severe",
   "selected_ids": [123],
-  "note_ka": "მოკლე ქართული განმარტება (სიმძიმე, მოდელი და შერჩეული ნაწილების მიზეზი).",
-  "note_en": "Short English explanation including severity, model, and reason for selected IDs."
+  "note_ka": "მოკლე ქართული განმარტება (მოდელი, დაზიანებული ზონები, სიმძიმე და მიზეზი).",
+  "note_en": "Short English explanation of model, visible zones, severity, and selected parts."
 }`;
 
     const contentParts = [{ text: prompt }];
@@ -170,7 +175,8 @@ Return STRICT JSON only (no markdown fences):
       parsed = JSON.parse(cleaned);
     } catch {
       parsed = {
-        detected_model: safeModel,
+        detected_model: requestedModel,
+        zones: ['unknown'],
         severity: 'moderate',
         selected_ids: [],
         note_ka: 'წინასწარი ანალიზი ვერ დასრულდა; ნაწილები აირჩიეთ სიიდან.',
@@ -180,27 +186,31 @@ Return STRICT JSON only (no markdown fences):
 
     const detectedModel = ALLOWED_MODELS.includes(parsed.detected_model)
       ? parsed.detected_model
-      : safeModel;
+      : requestedModel;
 
     const severity = ['minor', 'moderate', 'severe'].includes(parsed.severity)
       ? parsed.severity
       : 'moderate';
 
-    const maxIds = severity === 'minor' ? 2 : severity === 'moderate' ? 3 : 5;
+    const zonesOut = Array.isArray(parsed.zones)
+      ? [...new Set(parsed.zones.map(z => String(z || '').toLowerCase().trim()).filter(z => ALLOWED_ZONES.includes(z)))]
+      : [];
+    if (!zonesOut.length) zonesOut.push('unknown');
 
+    const maxIds = severity === 'minor' ? 2 : severity === 'moderate' ? 4 : 6;
     const cleanIds = [];
     const seen = new Set();
 
     for (const id of (Array.isArray(parsed.selected_ids) ? parsed.selected_ids : [])) {
-      if (seen.has(id)) continue;
-      const part = partById.get(id);
+      const key = String(id);
+      if (seen.has(key)) continue;
+      const part = partById.get(key);
       if (!part) continue;
-
-      // Küçük hasarda iç/yapısal parçaları sunucu tarafında da engelle
+      if (detectedModel && part.model !== detectedModel) continue;
       if (severity === 'minor' && isStructuralPart(part)) continue;
 
-      seen.add(id);
-      cleanIds.push(id);
+      seen.add(key);
+      cleanIds.push(part.id);
       if (cleanIds.length >= maxIds) break;
     }
 
@@ -209,6 +219,7 @@ Return STRICT JSON only (no markdown fences):
       headers: CORS_HEADERS,
       body: JSON.stringify({
         detected_model: detectedModel,
+        zones: zonesOut,
         severity,
         selected_ids: cleanIds,
         note_ka: parsed.note_ka || 'წინასწარი შეფასება.',
