@@ -73,6 +73,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Georgian:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     body { font-family: 'Inter', 'Noto Sans Georgian', sans-serif; background-color: #0b0f19; color: #f1f5f9; }
   </style>
@@ -304,13 +305,13 @@
 
       <span class="text-slate-600">•</span>
 
-      <!-- Google Maps / Lokasyon -->
-      <a href="https://www.google.com/maps/search/?api=1&query=ლისის+ტრასა,+ლეო+კვაჭაძის+56,+0163+Tbilisi" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-amber-400 font-bold hover:text-amber-300 transition">
+      <!-- Harita Modal / Lokasyon -->
+      <button type="button" onclick="openLocationMap()" class="inline-flex items-center gap-1.5 text-amber-400 font-bold hover:text-amber-300 transition cursor-pointer">
         <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>
         </svg>
         <span>ლოკაცია / Map</span>
-      </a>
+      </button>
     </div>
 
     <div class="mt-4 flex items-center justify-center gap-3">
@@ -332,6 +333,26 @@
     </div>
   </footer>
 
+  <!-- ANIMATED LOCATION MAP MODAL -->
+  <div id="mapModal" onclick="if(event.target===this) closeMapModal()" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-3xl h-[480px] bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden flex flex-col shadow-2xl">
+      <div class="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div id="mapStatusText" class="text-xs sm:text-sm font-bold text-white truncate">ლოკაციის განსაზღვრა...</div>
+          <div class="text-[11px] text-slate-400 truncate">IJ Autoparts & Service • ლისის ტბა, ლ. კვაჭაძის #56</div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <a href="https://www.google.com/maps/search/?api=1&query=ლისის+ტრასა,+ლეო+კვაჭაძის+56,+0163+Tbilisi" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-bold">
+            Google Maps
+          </a>
+          <button type="button" onclick="closeMapModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center">✕</button>
+        </div>
+      </div>
+      <div id="leafletMap" class="flex-1 w-full bg-slate-950"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const SUPABASE_URL = 'https://wkknsquqpuphvddjkewr.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_SJzPmRPx8kqr8eTXTh-UMA_PT-OBqkG';
@@ -351,11 +372,8 @@
 
     function getPartPriority(p) {
       const hay = `${p.name_en || ''} ${p.name_ka || ''}`.toLowerCase();
-      // 1. Önce farlar ve stoplar
       if (/headlight|head lamp|taillight|tail lamp|ფარი|სტოპი/.test(hay)) return 1;
-      // 2. Sonra kaput, bagaj, çamurluk (fender), tampon
       if (/hood|კაპოტი|trunk|საბარგული|liftgate|fender|კრილო|bumper|ბამპერი/.test(hay)) return 2;
-      // 3. Diğer büyük parçalar
       return 3;
     }
 
@@ -569,6 +587,13 @@
       }
     });
 
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeMapModal();
+        closeLightbox();
+      }
+    });
+
     function handlePartImgError(img) {
       const exts = ['.jpg', '.jpeg', '.png', '.webp', '.JPG', '.JPEG', '.PNG', '.WEBP'];
       const currentSrc = img.getAttribute('src') || '';
@@ -641,18 +666,12 @@
         const { data, error } = await sb.from('parts').select('*');
         if (error) throw error;
         allParts = (data || []).sort((a, b) => {
-          // 1. Önce model sırası (Tesla Highland -> Model 3 -> Model Y -> Mach-E -> Ford Fusion)
           const rDiff = getModelRank(a.model) - getModelRank(b.model);
           if (rDiff !== 0) return rDiff;
-
-          // 2. Aynı model içinde önce farlar, sonra kaporta/bagaj/fender/tampon
           const pDiff = getPartPriority(a) - getPartPriority(b);
           if (pDiff !== 0) return pDiff;
-
-          // 3. Aynı grupta pahalıdan ucuza (vitrin etkisi)
           const priceDiff = Number(b.price || 0) - Number(a.price || 0);
           if (priceDiff !== 0) return priceDiff;
-
           return (a.name_ka || a.name_en || '').localeCompare(b.name_ka || b.name_en || '');
         });
         document.getElementById('loading').classList.add('hidden');
@@ -1036,58 +1055,80 @@
       window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(msgParts.join('\n'))}`, '_blank');
     }
 
-    loadParts();
-  </script><div id="mapModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9999;align-items:center;justify-content:center;">
-  <div style="width:92%;max-width:780px;height:460px;background:#0f172a;border-radius:12px;overflow:hidden;position:relative;">
-    <button onclick="closeMapModal()" style="position:absolute;top:10px;right:10px;z-index:1000;">✕</button>
-    <div id="leafletMap" style="width:100%;height:100%;"></div>
-  </div>
-</div>
+    // ANIMATED MAP LOGIC
+    const SHOP_COORDS = [41.7415, 44.7365];
+    let mapInstance = null;
+    let userMarker = null;
 
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-  const SHOP_COORDS = [41.7415, 44.7365]; // Lisi Gölü yakını, Leo Kvachadze #54 civarı (gerekirse tam pinle)
-  let mapInstance = null;
+    function openLocationMap() {
+      const modal = document.getElementById('mapModal');
+      const statusEl = document.getElementById('mapStatusText');
+      modal.classList.remove('hidden');
 
-  function openLocationMap() {
-    const modal = document.getElementById('mapModal');
-    modal.style.display = 'flex';
+      if (!mapInstance && window.L) {
+        mapInstance = L.map('leafletMap').setView([41.7151, 44.8271], 6);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(mapInstance);
+        L.marker(SHOP_COORDS).addTo(mapInstance).bindPopup('IJ Autoparts & Service (#56)');
+      } else if (mapInstance) {
+        mapInstance.setView([41.7151, 44.8271], 6, { animate: false });
+      }
 
-    if (!mapInstance) {
-      mapInstance = L.map('leafletMap').setView([41.7151, 44.8271], 6); // Yukarıdan başlangıç
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap'
-      }).addTo(mapInstance);
-      L.marker(SHOP_COORDS).addTo(mapInstance).bindPopup('IJ Autoparts / IJ Autoservice');
-    } else {
-      mapInstance.setView([41.7151, 44.8271], 6, { animate: false });
+      if (statusEl) {
+        statusEl.textContent = lang === 'ka'
+          ? 'ზემოდან ქვემოთ ზუმი თქვენს ლოკაციაზე...'
+          : 'Zooming to your location...';
+      }
+
+      setTimeout(() => {
+        if (!mapInstance) return;
+        mapInstance.invalidateSize();
+
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              const userCoords = [pos.coords.latitude, pos.coords.longitude];
+              if (userMarker) {
+                userMarker.setLatLng(userCoords);
+              } else {
+                userMarker = L.circleMarker(userCoords, {
+                  radius: 9,
+                  color: '#38bdf8',
+                  fillColor: '#0284c7',
+                  fillOpacity: 0.9
+                }).addTo(mapInstance);
+              }
+              userMarker.bindPopup(lang === 'ka' ? 'თქვენი ლოკაცია' : 'Your location').openPopup();
+              mapInstance.flyTo(userCoords, 16, { duration: 1.8 });
+              if (statusEl) {
+                statusEl.textContent = lang === 'ka'
+                  ? 'თქვენი ლოკაცია ნაპოვნია'
+                  : 'Your location found';
+              }
+            },
+            () => {
+              mapInstance.flyTo(SHOP_COORDS, 16, { duration: 1.8 });
+              if (statusEl) {
+                statusEl.textContent = lang === 'ka'
+                  ? 'სერვისის ლოკაცია: ლ. კვაჭაძის #56'
+                  : 'Service location: L. Kvachadze #56';
+              }
+            },
+            { enableHighAccuracy: true, timeout: 6000 }
+          );
+        } else {
+          mapInstance.flyTo(SHOP_COORDS, 16, { duration: 1.8 });
+        }
+      }, 200);
     }
 
-    setTimeout(() => {
-      mapInstance.invalidateSize();
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const userCoords = [pos.coords.latitude, pos.coords.longitude];
-            L.circleMarker(userCoords, { radius: 8 }).addTo(mapInstance).bindPopup('Konumunuz');
-            mapInstance.flyTo(userCoords, 16, { duration: 1.8 });
-          },
-          () => {
-            mapInstance.flyTo(SHOP_COORDS, 16, { duration: 1.8 });
-          },
-          { enableHighAccuracy: true, timeout: 6000 }
-        );
-      } else {
-        mapInstance.flyTo(SHOP_COORDS, 16, { duration: 1.8 });
-      }
-    }, 150);
-  }
+    function closeMapModal() {
+      document.getElementById('mapModal').classList.add('hidden');
+    }
 
-  function closeMapModal() {
-    document.getElementById('mapModal').style.display = 'none';
-  }
-</script>
+    loadParts();
+  </script>
 </body>
 </html>
