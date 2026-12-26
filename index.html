@@ -1037,6 +1037,57 @@
     }
 
     loadParts();
-  </script>
+  </script><div id="mapModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9999;align-items:center;justify-content:center;">
+  <div style="width:92%;max-width:780px;height:460px;background:#0f172a;border-radius:12px;overflow:hidden;position:relative;">
+    <button onclick="closeMapModal()" style="position:absolute;top:10px;right:10px;z-index:1000;">✕</button>
+    <div id="leafletMap" style="width:100%;height:100%;"></div>
+  </div>
+</div>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const SHOP_COORDS = [41.7415, 44.7365]; // Lisi Gölü yakını, Leo Kvachadze #54 civarı (gerekirse tam pinle)
+  let mapInstance = null;
+
+  function openLocationMap() {
+    const modal = document.getElementById('mapModal');
+    modal.style.display = 'flex';
+
+    if (!mapInstance) {
+      mapInstance = L.map('leafletMap').setView([41.7151, 44.8271], 6); // Yukarıdan başlangıç
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(mapInstance);
+      L.marker(SHOP_COORDS).addTo(mapInstance).bindPopup('IJ Autoparts / IJ Autoservice');
+    } else {
+      mapInstance.setView([41.7151, 44.8271], 6, { animate: false });
+    }
+
+    setTimeout(() => {
+      mapInstance.invalidateSize();
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const userCoords = [pos.coords.latitude, pos.coords.longitude];
+            L.circleMarker(userCoords, { radius: 8 }).addTo(mapInstance).bindPopup('Konumunuz');
+            mapInstance.flyTo(userCoords, 16, { duration: 1.8 });
+          },
+          () => {
+            mapInstance.flyTo(SHOP_COORDS, 16, { duration: 1.8 });
+          },
+          { enableHighAccuracy: true, timeout: 6000 }
+        );
+      } else {
+        mapInstance.flyTo(SHOP_COORDS, 16, { duration: 1.8 });
+      }
+    }, 150);
+  }
+
+  function closeMapModal() {
+    document.getElementById('mapModal').style.display = 'none';
+  }
+</script>
 </body>
 </html>
