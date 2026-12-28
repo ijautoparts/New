@@ -76,6 +76,47 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     body { font-family: 'Inter', 'Noto Sans Georgian', sans-serif; background-color: #0b0f19; color: #f1f5f9; }
+
+    /* AI Scan Laser Animation */
+    .scan-stage {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: #020617;
+    }
+    .scan-stage .scan-laser {
+      display: none;
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: linear-gradient(90deg, transparent, #38bdf8, #ffffff, #38bdf8, transparent);
+      box-shadow: 0 0 18px 4px rgba(56, 189, 248, 0.85);
+      z-index: 10;
+      pointer-events: none;
+    }
+    .scan-stage.scanning .scan-laser {
+      display: block;
+      animation: aiScanSweep 2.1s ease-in-out infinite;
+    }
+    .scan-stage.scanning::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(56, 189, 248, 0.14), transparent 70%);
+      pointer-events: none;
+      animation: aiPulse 1.6s ease-in-out infinite;
+    }
+    @keyframes aiScanSweep {
+      0%   { top: 0%; }
+      50%  { top: calc(100% - 4px); }
+      100% { top: 0%; }
+    }
+    @keyframes aiPulse {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 1; }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -112,7 +153,7 @@
           onfocus="handleSearchInput()"
           autocomplete="off"
           type="text"
-          placeholder="Search part name or OEM / ძებნა (მაგ: ტესლა მოდელ 3 წინა ფარი)..."
+          placeholder="Search part name or OEM / ძებნა (მაგ: ტესლა მოდელ 3 წინა ფარი, ukana fari)..."
           class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500"
         />
         <div id="searchDropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 z-50 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-h-80 overflow-y-auto divide-y divide-slate-800"></div>
@@ -133,7 +174,7 @@
       </select>
     </div>
 
-    <!-- DAMAGE PHOTO ESTIMATOR (1-3 PHOTOS + VIN, AUTO MODEL) -->
+    <!-- DAMAGE PHOTO ESTIMATOR (1-3 PHOTOS, AUTO MODEL, AI SCAN ANIMATION) -->
     <div class="mb-8 bg-slate-900/80 border border-blue-500/30 rounded-2xl p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-3 cursor-pointer" onclick="toggleEstimator()">
         <div>
@@ -147,7 +188,7 @@
       </div>
 
       <div id="estimatorBody" class="hidden mt-5 pt-5 border-t border-slate-800 space-y-4">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs text-slate-400 mb-1" data-i18n="estModel">ავტომობილის მოდელი</label>
             <select id="estModelSelect" onchange="populateAddPartSelect()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm">
@@ -160,20 +201,26 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs text-slate-400 mb-1" data-i18n="estVin">VIN კოდი (არასავალდებულო)</label>
-            <input id="estVinInput" type="text" maxlength="17" placeholder="მაგ: 5YJ3E1EA..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm uppercase font-mono" />
-          </div>
-          <div>
             <label class="block text-xs text-slate-400 mb-1" data-i18n="estPhoto">ფოტოები (1–3 ცალი, მაქს. 5MB)</label>
             <input id="estPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple onchange="handleEstimatePhotos(event)" class="w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2" />
           </div>
         </div>
 
-        <div id="estPreviewRow" class="hidden flex flex-wrap items-center gap-3">
-          <div id="estThumbs" class="flex flex-wrap gap-2"></div>
-          <button type="button" id="estRunBtnEl" onclick="autoEstimateByModel()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition" data-i18n="estRunBtn">
-            შეფასება
-          </button>
+        <!-- AI SCAN PREVIEW STAGE -->
+        <div id="estPreviewRow" class="hidden space-y-3">
+          <div id="estScanStage" class="scan-stage p-3">
+            <div class="scan-laser"></div>
+            <div id="estThumbs" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <span id="estScanBadge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/90 border border-sky-400/40 text-sky-300 text-xs font-bold">
+                <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+                <span>ატვირთული ფოტო • AI SCAN</span>
+              </span>
+              <button type="button" id="estRunBtnEl" onclick="autoEstimateByModel()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition" data-i18n="estRunBtn">
+                შეფასება
+              </button>
+            </div>
+          </div>
         </div>
 
         <div id="estResultBox" class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
@@ -285,7 +332,6 @@
     <p class="font-semibold text-slate-300">IJ AUTOPARTS & SERVICE • ლეო კვაჭაძის ქ. #56 (ლისის ტბასთან), თბილისი</p>
 
     <div class="mt-3 flex flex-wrap items-center justify-center gap-3">
-      <!-- Telefon -->
       <a href="tel:+995557664680" class="inline-flex items-center gap-1.5 text-emerald-400 font-bold hover:text-emerald-300 transition">
         <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/>
@@ -295,7 +341,6 @@
 
       <span class="text-slate-600">•</span>
 
-      <!-- WhatsApp -->
       <a href="https://wa.me/995557664680" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-[#25D366] font-bold hover:opacity-85 transition">
         <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.86 9.86 0 0 0 12.04 2zm0 18.15h-.01a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 2.2 0 4.27.86 5.82 2.42a8.2 8.2 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.23 8.23zm4.52-6.17c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.47-1.38-1.72-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.57.12.17 1.75 2.67 4.24 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.08.14-1.18-.06-.1-.23-.17-.48-.29z"/>
@@ -305,7 +350,6 @@
 
       <span class="text-slate-600">•</span>
 
-      <!-- Harita Modal / Lokasyon -->
       <button type="button" onclick="openLocationMap()" class="inline-flex items-center gap-1.5 text-amber-400 font-bold hover:text-amber-300 transition cursor-pointer">
         <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>
@@ -315,7 +359,6 @@
     </div>
 
     <div class="mt-4 flex items-center justify-center gap-3">
-      <!-- Facebook -->
       <a href="https://www.facebook.com/share/1Fynh5gYnp/" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1877F2]/20 hover:bg-[#1877F2]/30 border border-[#1877F2]/50 text-blue-300 font-bold transition">
         <svg class="w-4 h-4 fill-[#1877F2]" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.78-3.89 1.09 0 2.23.2 2.23.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12z"/>
@@ -323,7 +366,6 @@
         <span>Facebook</span>
       </a>
 
-      <!-- TikTok -->
       <a href="https://www.tiktok.com/@ijautoparts?_r=1&_t=ZS-9CX5CEak6Ue" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold transition">
         <svg class="w-4 h-4 fill-white" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1 0-5.78c.27 0 .54.04.8.11V8.97a6.33 6.33 0 0 0-.8-.05A6.34 6.34 0 0 0 3.15 15.26 6.34 6.34 0 0 0 9.49 21.6a6.34 6.34 0 0 0 6.33-6.34V8.86a8.28 8.28 0 0 0 4.79 1.52V6.93c-.34 0-.69-.08-1.02-.24z"/>
@@ -359,7 +401,6 @@
     const WHATSAPP_PHONE = '995557664680';
     const STORE_ADDRESS = 'ლისის ტრასა, ლეო კვაჭაძის 56, 0163 Tbilisi';
 
-    // Cloudflare Worker endpoint
     const ESTIMATE_ENDPOINT = 'https://ij-estimate.fordfusiontbilisi.workers.dev/';
 
     const MODEL_ORDER = [
@@ -408,7 +449,6 @@
         estOpen: 'Open',
         estClose: 'Close',
         estModel: 'Car Model',
-        estVin: 'VIN Code (optional)',
         estPhoto: 'Photos (1–3 files, max 5MB)',
         estRunBtn: 'Estimate',
         estCartTitle: 'Selected Parts Cart',
@@ -438,7 +478,6 @@
         estOpen: 'გახსნა',
         estClose: 'დახურვა',
         estModel: 'ავტომობილის მოდელი',
-        estVin: 'VIN კოდი (არასავალდებულო)',
         estPhoto: 'ფოტოები (1–3 ცალი, მაქს. 5MB)',
         estRunBtn: 'შეფასება',
         estCartTitle: 'ნაწილების კალათა',
@@ -484,9 +523,76 @@
       'მარჯვენა': ['right', 'rh', 'მარჯვენა']
     };
 
-    function matchesSmartSearch(part, rawQuery) {
+    const GEORGIAN_PHONETIC_MAP = {
+      'ch': 'ჭ', 'sh': 'შ', 'ts': 'ც', 'dz': 'ძ', 'zh': 'ჟ', 'gh': 'ღ', 'kh': 'ხ',
+      'a': 'ა', 'b': 'ბ', 'g': 'გ', 'd': 'დ', 'e': 'ე', 'v': 'ვ', 'z': 'ზ', 't': 'ტ',
+      'i': 'ი', 'k': 'კ', 'l': 'ლ', 'm': 'მ', 'n': 'ნ', 'o': 'ო', 'p': 'პ', 'r': 'რ',
+      's': 'ს', 'u': 'უ', 'f': 'ფ', 'q': 'ქ', 'y': 'ყ', 'h': 'ჰ', 'j': 'ჯ', 'c': 'ც', 'w': 'წ'
+    };
+
+    function transliterateLatinToGeorgian(text) {
+      let s = (text || '').toLowerCase().trim();
+      const digraphs = ['ch', 'sh', 'ts', 'dz', 'zh', 'gh', 'kh'];
+      for (const dg of digraphs) {
+        s = s.replaceAll(dg, GEORGIAN_PHONETIC_MAP[dg]);
+      }
+      return s.split('').map(ch => GEORGIAN_PHONETIC_MAP[ch] || ch).join('');
+    }
+
+    const LATIN_GEORGIAN_WORDS = {
+      'ukana': 'უკანა',
+      'tsina': 'წინა',
+      'wina': 'წინა',
+      'fari': 'ფარი',
+      'pari': 'ფარი',
+      'stopi': 'სტოპი',
+      'bamperi': 'ბამპერი',
+      'kalo': 'კრილო',
+      'krilo': 'კრილო',
+      'kapoti': 'კაპოტი',
+      'kari': 'კარი',
+      'sarke': 'სარკე',
+      'balka': 'ბალკა',
+      'ekrani': 'ეკრანი',
+      'marcxena': 'მარცხენა',
+      'marcx': 'მარცხენა',
+      'marjvena': 'მარჯვენა',
+      'marjv': 'მარჯვენა',
+      'sabarguli': 'საბარგული',
+      'radiatori': 'რადიატორი',
+      'difuzori': 'დიფუზორი',
+      'tuchis': 'ტუჩის',
+      'sakhle': 'სახელური',
+      'saxeli': 'სახელური',
+      'tesla': 'ტესლა',
+      'model': 'მოდელ',
+      'ford': 'ფორდ',
+      'fusion': 'ფიუჟენ',
+      'highland': 'ჰაილენდ',
+      'mustang': 'მუსტანგ',
+      'mach': 'მაკ'
+    };
+
+    function expandSearchTokens(rawQuery) {
       const q = (rawQuery || '').trim().toLowerCase();
-      if (!q) return true;
+      if (!q) return [];
+      return q.split(/\s+/).filter(Boolean).map(token => {
+        const variants = new Set([token]);
+        const phonetic = transliterateLatinToGeorgian(token);
+        if (phonetic && phonetic !== token) variants.add(phonetic);
+        if (LATIN_GEORGIAN_WORDS[token]) variants.add(LATIN_GEORGIAN_WORDS[token]);
+        for (const [k, v] of Object.entries(LATIN_GEORGIAN_WORDS)) {
+          if (k.startsWith(token) || token.startsWith(k)) variants.add(v);
+        }
+        const syns = SEARCH_SYNONYMS[token] || SEARCH_SYNONYMS[phonetic] || SEARCH_SYNONYMS[LATIN_GEORGIAN_WORDS[token]];
+        if (syns) syns.forEach(s => variants.add(s.toLowerCase()));
+        return Array.from(variants);
+      });
+    }
+
+    function matchesSmartSearch(part, rawQuery) {
+      const tokenGroups = expandSearchTokens(rawQuery);
+      if (!tokenGroups.length) return true;
       const haystack = [
         part.name_en || '',
         part.name_ka || '',
@@ -494,12 +600,8 @@
         part.oem || '',
         part.condition || ''
       ].join(' ').toLowerCase();
-      const tokens = q.split(/\s+/).filter(Boolean);
-      return tokens.every(token => {
-        if (haystack.includes(token)) return true;
-        const syns = SEARCH_SYNONYMS[token];
-        return syns ? syns.some(s => haystack.includes(s)) : false;
-      });
+
+      return tokenGroups.every(variants => variants.some(v => haystack.includes(v)));
     }
 
     function handleSearchInput() {
@@ -514,15 +616,11 @@
         return;
       }
 
+      const tokenGroups = expandSearchTokens(q);
+
       const matchedModels = MODEL_ORDER.filter(m => {
         const ml = m.toLowerCase();
-        if (ml.includes(q)) return true;
-        const tokens = q.split(/\s+/).filter(Boolean);
-        return tokens.every(t => {
-          if (ml.includes(t)) return true;
-          const syns = SEARCH_SYNONYMS[t];
-          return syns ? syns.some(s => ml.includes(s)) : false;
-        });
+        return tokenGroups.every(variants => variants.some(v => ml.includes(v)));
       });
 
       const matchedParts = allParts.filter(p => matchesSmartSearch(p, q)).slice(0, 12);
@@ -542,14 +640,21 @@
 
       html += matchedParts.map(p => {
         const title = lang === 'ka' ? (p.name_ka || p.name_en || '') : (p.name_en || p.name_ka || '');
-        const searchVal = (title || p.oem || '').replace(/'/g, "\\'");
+        const oem = (p.oem || '').trim();
+        const imgUrl = (p.image_url || '').trim() || (oem ? `images/${oem}.jpg` : '');
+        const searchVal = (title || oem).replace(/'/g, "\\'");
         const badgeClass = p.in_stock ? 'text-emerald-400' : 'text-rose-400';
-        return `<button type="button" onclick="selectSuggestionPart('${searchVal}')" class="w-full text-left px-4 py-2.5 hover:bg-slate-800 flex items-center justify-between gap-3 text-xs transition">
-          <div class="min-w-0">
+        const thumbHtml = imgUrl
+          ? `<img src="${imgUrl}" alt="${title}" loading="lazy" onerror="handleDropdownImgError(this)" class="w-11 h-11 rounded-lg object-contain bg-slate-950 border border-slate-800 shrink-0" />`
+          : `<div class="w-11 h-11 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-center text-slate-600 text-xs shrink-0">🔧</div>`;
+
+        return `<button type="button" onclick="selectSuggestionPart('${searchVal}')" class="w-full text-left px-3.5 py-2.5 hover:bg-slate-800 flex items-center gap-3 text-xs transition">
+          ${thumbHtml}
+          <div class="min-w-0 flex-1">
             <div class="font-semibold text-white truncate">${title}</div>
-            <div class="text-[11px] text-slate-400 truncate">${p.model || ''}${p.oem ? ` • OEM: ${p.oem}` : ''}</div>
+            <div class="text-[11px] text-slate-400 truncate">${p.model || ''}${oem ? ` • OEM: ${oem}` : ''}</div>
           </div>
-          <div class="text-right whitespace-nowrap">
+          <div class="text-right whitespace-nowrap shrink-0">
             <div class="font-bold text-white">${p.price || 0} ₾</div>
             <div class="text-[10px] ${badgeClass}">${p.in_stock ? i18n[lang].inStock : i18n[lang].outStock}</div>
           </div>
@@ -593,6 +698,33 @@
         closeLightbox();
       }
     });
+
+    function handleDropdownImgError(img) {
+      const exts = ['.jpg', '.jpeg', '.png', '.webp', '.JPG', '.JPEG', '.PNG', '.WEBP'];
+      const currentSrc = img.getAttribute('src') || '';
+      if (!currentSrc || !currentSrc.includes('images/')) {
+        img.replaceWith(Object.assign(document.createElement('div'), {
+          className: 'w-11 h-11 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-center text-slate-600 text-xs shrink-0',
+          textContent: '🔧'
+        }));
+        return;
+      }
+      const cleanSrc = currentSrc.split('?')[0];
+      const dotIndex = cleanSrc.lastIndexOf('.');
+      const basePath = dotIndex !== -1 ? cleanSrc.substring(0, dotIndex) : cleanSrc;
+      let step = parseInt(img.getAttribute('data-ext-step') || '0', 10);
+      while (step < exts.length && (basePath + exts[step]) === cleanSrc) step++;
+      if (step >= exts.length) {
+        img.onerror = null;
+        img.replaceWith(Object.assign(document.createElement('div'), {
+          className: 'w-11 h-11 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-center text-slate-600 text-xs shrink-0',
+          textContent: '🔧'
+        }));
+        return;
+      }
+      img.setAttribute('data-ext-step', String(step + 1));
+      img.src = basePath + exts[step];
+    }
 
     function handlePartImgError(img) {
       const exts = ['.jpg', '.jpeg', '.png', '.webp', '.JPG', '.JPEG', '.PNG', '.WEBP'];
@@ -762,6 +894,15 @@
       btn.textContent = isHidden ? i18n[lang].estOpen : i18n[lang].estClose;
     }
 
+    function setScanState(isScanning, customText) {
+      const stage = document.getElementById('estScanStage');
+      const badge = document.getElementById('estScanBadge');
+      if (stage) stage.classList.toggle('scanning', Boolean(isScanning));
+      if (badge && customText) {
+        badge.lastElementChild.textContent = customText;
+      }
+    }
+
     function fileToBase64Payload(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -784,29 +925,30 @@
         reader.onload = ev => {
           const img = document.createElement('img');
           img.src = ev.target.result;
-          img.className = 'w-16 h-16 object-cover rounded-lg border border-slate-700';
+          img.onclick = () => openLightbox(ev.target.result);
+          img.className = 'w-full h-36 object-cover rounded-xl border border-slate-700 cursor-zoom-in';
           thumbs.appendChild(img);
         };
         reader.readAsDataURL(file);
       });
       document.getElementById('estPreviewRow').classList.toggle('hidden', files.length === 0);
+      setScanState(false, lang === 'ka' ? 'ატვირთული ფოტო • AI SCAN მზადაა' : 'Uploaded photo • AI SCAN ready');
     }
 
     async function autoEstimateByModel() {
       const modelSelect = document.getElementById('estModelSelect');
-      const vinInput = document.getElementById('estVinInput');
       const note = document.getElementById('estAiNoteBox');
       const btn = document.getElementById('estRunBtnEl');
       if (!allParts.length) return;
 
       const selectedModel = modelSelect?.value || 'AUTO';
       const modelForApi = selectedModel === 'AUTO' ? '' : selectedModel;
-      const vin = (vinInput?.value || '').trim();
 
       if (btn) {
         btn.disabled = true;
         btn.classList.add('opacity-60');
       }
+      setScanState(true, lang === 'ka' ? 'მიმდინარეობს სკანირება • AI SCAN...' : 'Scanning damage • AI SCAN...');
 
       let aiResult = null;
       const endpoints = [ESTIMATE_ENDPOINT].filter(Boolean);
@@ -826,7 +968,6 @@
                 images: payloads,
                 model: modelForApi,
                 zone: 'auto',
-                vin,
                 parts: partsPayload
               })
             });
@@ -903,6 +1044,7 @@
           : `${prefix} — საჭიროებისამებრ წაშალეთ ან დაამატეთ ნაწილები.`;
       }
 
+      setScanState(false, lang === 'ka' ? 'სკანირება დასრულდა • AI SCAN' : 'Scan complete • AI SCAN');
       if (btn) {
         btn.disabled = false;
         btn.classList.remove('opacity-60');
@@ -1037,14 +1179,12 @@
 
     function sendEstimateWhatsApp() {
       const model = document.getElementById('estModelSelect').value;
-      const vin = document.getElementById('estVinInput').value.trim();
       const lines = estimateCart.map(p => `- ${p.name_ka || p.name_en} (OEM: ${p.oem || '-'}) — ${p.price || 0} ₾`);
       const missingLines = estimateMissingParts.map(m => `- ${m.name_ka || m.name_en} (მარაგში არ არის)`);
       const total = estimateCart.reduce((s, p) => s + Number(p.price || 0), 0);
       const msgParts = [
         `გამარჯობა, სავარაუდო ნაწილების შეკვეთა:`,
         `მოდელი: ${model}`,
-        `VIN: ${vin || '-'}`,
         ...lines
       ];
       if (missingLines.length > 0) {
