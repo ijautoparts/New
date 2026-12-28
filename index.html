@@ -225,13 +225,14 @@
 
         <div id="estResultBox" class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
           <div id="estAiNoteBox" class="hidden p-3 rounded-lg bg-blue-500/10 border border-blue-500/30 text-xs text-blue-200 leading-relaxed"></div>
+          <div id="estQuickModelSwitch" class="hidden flex flex-wrap items-center gap-2 pt-1"></div>
 
           <div class="flex items-center justify-between">
             <h3 class="font-bold text-sm text-white" data-i18n="estCartTitle">ნაწილების კალათა</h3>
             <span id="estTotalCount" class="text-xs text-slate-400">0 ნაწილი</span>
           </div>
 
-          <div id="estCartList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+          <div id="estCartList" class="space-y-2"></div>
 
           <div id="estMissingBox" class="hidden p-3 rounded-lg bg-amber-500/10 border border-amber-500/40 text-xs">
             <div class="font-bold text-amber-300 mb-1.5" data-i18n="estMissingTitle">დამატებით საჭიროა (მარაგში არ არის):</div>
@@ -954,9 +955,19 @@
       setScanState(false, lang === 'ka' ? 'ატვირთული ფოტო • AI SCAN მზადაა' : 'Uploaded photo • AI SCAN ready');
     }
 
+    function forceModelAndReestimate(modelName) {
+      const modelSelect = document.getElementById('estModelSelect');
+      if (modelSelect) {
+        modelSelect.value = modelName;
+        populateAddPartSelect();
+      }
+      autoEstimateByModel();
+    }
+
     async function autoEstimateByModel() {
       const modelSelect = document.getElementById('estModelSelect');
       const note = document.getElementById('estAiNoteBox');
+      const switchBox = document.getElementById('estQuickModelSwitch');
       const btn = document.getElementById('estRunBtnEl');
       if (!allParts.length) return;
 
@@ -967,6 +978,10 @@
       if (btn) {
         btn.disabled = true;
         btn.classList.add('opacity-60');
+      }
+      if (switchBox) {
+        switchBox.classList.add('hidden');
+        switchBox.innerHTML = '';
       }
       setScanState(true, lang === 'ka' ? 'მიმდინარეობს სკანირება • AI SCAN...' : 'Scanning damage • AI SCAN...');
 
@@ -1094,7 +1109,7 @@
       setUnsupportedModeUI(false);
 
       const targetModel = hasExplicitStockModel ? rawDetectedModel : modelForApi;
-      const maxIds = severity === 'minor' ? 2 : severity === 'moderate' ? 6 : 10;
+      const maxIds = severity === 'minor' ? 3 : severity === 'moderate' ? 8 : 25;
       const byId = new Map(allParts.map(p => [String(p.id), p]));
 
       const isFrontZone = zones.some(z => String(z).toLowerCase().includes('front'));
@@ -1153,6 +1168,27 @@
         note.textContent = summary
           ? `${prefix}: ${summary}`
           : `${prefix} — საჭიროებისამებრ წაშალეთ ან დაამატეთ ნაწილები.`;
+      }
+
+      // Tesla kasa doğrulama & hızlı geçiş butonları
+      if (switchBox) {
+        const isModel3 = targetModel === 'Tesla Model 3 (2018-2023)' || targetModel === 'Tesla Model 3 Highland (2023-2026)';
+        if (isModel3 && isAutoSelection) {
+          const otherModel = targetModel === 'Tesla Model 3 Highland (2023-2026)'
+            ? 'Tesla Model 3 (2018-2023)'
+            : 'Tesla Model 3 Highland (2023-2026)';
+          const otherLabel = otherModel === 'Tesla Model 3 (2018-2023)' ? '2018–2023' : 'Highland 2023–2026';
+          switchBox.innerHTML = `
+            <span class="text-[11px] text-slate-400">${lang === 'ka' ? 'არასწორი კასა?' : 'Wrong generation?'}</span>
+            <button type="button" onclick="forceModelAndReestimate('${otherModel}')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-[11px] font-bold transition">
+              ${lang === 'ka' ? `გადაყვანა: ${otherLabel}` : `Switch to: ${otherLabel}`}
+            </button>
+          `;
+          switchBox.classList.remove('hidden');
+        } else {
+          switchBox.classList.add('hidden');
+          switchBox.innerHTML = '';
+        }
       }
 
       setScanState(false, lang === 'ka' ? 'სკანირება დასრულდა • AI SCAN' : 'Scan complete • AI SCAN');
