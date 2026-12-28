@@ -961,7 +961,8 @@
       if (!allParts.length) return;
 
       const selectedModel = modelSelect?.value || 'AUTO';
-      const modelForApi = selectedModel === 'AUTO' ? '' : selectedModel;
+      const isAutoSelection = selectedModel === 'AUTO';
+      const modelForApi = isAutoSelection ? '' : selectedModel;
 
       if (btn) {
         btn.disabled = true;
@@ -1003,11 +1004,15 @@
       const rawDetectedModel = (aiResult?.detected_model || '').trim();
       const hasExplicitStockModel = MODEL_ORDER.includes(rawDetectedModel);
       const rawNote = `${aiResult?.note_ka || ''} ${aiResult?.note_en || ''}`.toLowerCase();
+
+      const hasCatalogMismatch = /მხოლოდ tesla|only tesla|კატალოგი შეიცავს მხოლოდ|catalog.*only/i.test(rawNote);
       const isExplicitlyOtherCar = !hasExplicitStockModel && /არ არის სიაში|არ არის მარაგში|not in (the )?list|not in catalog|toyota|camry|prius|rav4|corolla|bmw|mercedes|hyundai|kia|honda|mazda|nissan|audi|volkswagen|lexus|subaru|chevrolet|opel|volvo|porsche/i.test(
         `${rawDetectedModel} ${rawNote}`
       );
 
-      const isSupportedModel = hasExplicitStockModel || (!rawDetectedModel && MODEL_ORDER.includes(modelForApi) && !isExplicitlyOtherCar);
+      const isSupportedModel =
+        !hasCatalogMismatch &&
+        (hasExplicitStockModel || (!rawDetectedModel && MODEL_ORDER.includes(modelForApi) && !isExplicitlyOtherCar));
 
       const severity = ['minor', 'moderate', 'severe'].includes(aiResult?.severity)
         ? aiResult.severity
@@ -1092,6 +1097,9 @@
       const maxIds = severity === 'minor' ? 2 : severity === 'moderate' ? 6 : 10;
       const byId = new Map(allParts.map(p => [String(p.id), p]));
 
+      const isFrontZone = zones.some(z => String(z).toLowerCase().includes('front'));
+      const isRearZone = zones.some(z => String(z).toLowerCase().includes('rear'));
+
       let picked = [];
       const seen = new Set();
 
@@ -1102,7 +1110,12 @@
           const part = byId.get(key);
           if (!part) continue;
           if (targetModel && part.model !== targetModel) continue;
-          if (severity === 'minor' && STRUCTURAL_RE.test(`${part.name_ka || ''} ${part.name_en || ''} ${part.oem || ''}`)) continue;
+
+          const partHay = `${part.name_ka || ''} ${part.name_en || ''} ${part.oem || ''}`.toLowerCase();
+          if (severity === 'minor' && STRUCTURAL_RE.test(partHay)) continue;
+          if (isFrontZone && !isRearZone && /taillight|tail lamp|სტოპი|უკანა ფარი|trunk|საბარგული/i.test(partHay)) continue;
+          if (isRearZone && !isFrontZone && /headlight|head lamp|წინა ფარი|hood|კაპოტი/i.test(partHay)) continue;
+
           seen.add(key);
           picked.push(part);
           if (picked.length >= maxIds) break;
@@ -1111,18 +1124,20 @@
 
       if (!picked.length && targetModel) {
         const pool = allParts.filter(p => p.model === targetModel);
-        const outer = pool.filter(p =>
-          severity === 'minor'
-            ? !STRUCTURAL_RE.test(`${p.name_ka || ''} ${p.name_en || ''}`)
-            : /bumper|ბამპერი|headlight|ფარი|taillight|უკანა ფარი|fender|კრილო|door|კარი/i.test(`${p.name_ka || ''} ${p.name_en || ''}`)
-        );
+        const outer = pool.filter(p => {
+          const hay = `${p.name_ka || ''} ${p.name_en || ''}`;
+          if (severity === 'minor' && STRUCTURAL_RE.test(hay)) return false;
+          if (isFrontZone && !isRearZone && /taillight|tail lamp|სტოპი|უკანა ფარი|trunk|საბარგული/i.test(hay)) return false;
+          if (isRearZone && !isFrontZone && /headlight|head lamp|წინა ფარი|hood|კაპოტი/i.test(hay)) return false;
+          return /bumper|ბამპერი|headlight|ფარი|taillight|უკანა ფარი|fender|კრილო|door|კარი/i.test(hay);
+        });
         picked = (outer.length ? outer : pool).slice(0, severity === 'minor' ? 1 : 2);
       }
 
       estimateCart = picked.slice(0, maxIds);
       estimateMissingParts = Array.isArray(aiResult?.missing_parts) ? aiResult.missing_parts : [];
 
-      if (targetModel && modelSelect) {
+      if (targetModel && modelSelect && !isAutoSelection) {
         modelSelect.value = targetModel;
         populateAddPartSelect();
       }
