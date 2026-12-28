@@ -255,12 +255,16 @@
             <button type="button" onclick="addPartToEstimate()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 text-xs font-bold whitespace-nowrap" data-i18n="estAddBtn">+ ნაწილის დამატება</button>
           </div>
 
+          <div id="estUnsupportedBadge" class="hidden p-3 rounded-xl bg-slate-900 border border-amber-500/40 text-xs font-bold text-amber-300">
+            სხვა მოდელი — მარაგში არ გვაქვს (მხოლოდ უფასო AI შეფასება)
+          </div>
+
           <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
-            <div>
+            <div id="estPriceWrap">
               <div class="text-xs text-slate-400" data-i18n="estTotalLabel">ჯამური ფასი:</div>
               <div id="estTotalPrice" class="text-2xl font-extrabold text-white whitespace-nowrap">0 ₾</div>
             </div>
-            <div class="flex gap-2 flex-wrap">
+            <div id="estOrderActions" class="flex gap-2 flex-wrap">
               <button type="button" onclick="sendEstimateWhatsApp()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold transition" data-i18n="orderWa">შეკვეთა WhatsApp-ზე</button>
               <a href="tel:+995557664680" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
                 <span>📞</span><span data-i18n="callNow">დარეკვა</span>
@@ -456,6 +460,7 @@
         estAddBtn: '+ Add Part',
         estAddPlaceholder: 'Search and add the desired part from the list...',
         estTotalLabel: 'Total Price:',
+        unsupportedBadge: 'Other model — not in stock (free AI estimate only)',
         srvTitle: 'IJ Auto Service — Lisi Lake (#56)',
         srvDesc: 'Professional maintenance, diagnostics, and installation of parts purchased at our store.',
         srv1: 'Suspension Repair', srv1d: 'Full chassis diagnostics and suspension component replacement.',
@@ -485,6 +490,7 @@
         estAddBtn: '+ ნაწილის დამატება',
         estAddPlaceholder: 'მოძებნე და დაამატე სასურველი ნაწილი ჩამონათვალიდან...',
         estTotalLabel: 'ჯამური ფასი:',
+        unsupportedBadge: 'სხვა მოდელი — მარაგში არ გვაქვს (მხოლოდ უფასო AI შეფასება)',
         srvTitle: 'IJ ავტოსერვისი — ლისის ტბა (#56)',
         srvDesc: 'სავალი ნაწილის შეკეთება, დიაგნოსტიკა, ზეთის შეცვლა და ჩვენთან ნაყიდი ნაწილების მონტაჟი.',
         srv1: 'სავალი ნაწილის შეკეთება', srv1d: 'სავალი ნაწილის სრული შემოწმება და შეცვლა.',
@@ -903,6 +909,18 @@
       }
     }
 
+    function setUnsupportedModeUI(isUnsupported) {
+      const badge = document.getElementById('estUnsupportedBadge');
+      const priceWrap = document.getElementById('estPriceWrap');
+      const orderActions = document.getElementById('estOrderActions');
+      if (badge) {
+        badge.textContent = i18n[lang].unsupportedBadge;
+        badge.classList.toggle('hidden', !isUnsupported);
+      }
+      if (priceWrap) priceWrap.classList.toggle('hidden', isUnsupported);
+      if (orderActions) orderActions.classList.toggle('hidden', isUnsupported);
+    }
+
     function fileToBase64Payload(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -981,9 +999,10 @@
         }
       }
 
-      const targetModel = (aiResult?.detected_model && MODEL_ORDER.includes(aiResult.detected_model))
-        ? aiResult.detected_model
-        : modelForApi;
+      const rawDetectedModel = (aiResult?.detected_model || '').trim();
+      const isSupportedModel = rawDetectedModel
+        ? MODEL_ORDER.includes(rawDetectedModel)
+        : MODEL_ORDER.includes(modelForApi);
 
       const severity = ['minor', 'moderate', 'severe'].includes(aiResult?.severity)
         ? aiResult.severity
@@ -993,6 +1012,33 @@
         ? aiResult.zones
         : ['auto'];
 
+      if (!isSupportedModel) {
+        estimateCart = [];
+        estimateMissingParts = Array.isArray(aiResult?.missing_parts) ? aiResult.missing_parts : [];
+        setUnsupportedModeUI(true);
+        renderEstimateCart();
+
+        if (note) {
+          note.classList.remove('hidden');
+          const displayModel = rawDetectedModel || (lang === 'ka' ? 'სხვა მოდელი' : 'Other model');
+          const summary = lang === 'ka' ? aiResult?.note_ka : aiResult?.note_en;
+          const prefix = lang === 'ka'
+            ? `AI ექსპერტის შეფასება (${displayModel}, ${zones.join(', ')}, ${severity})`
+            : `AI Expert Scan (${displayModel}, ${zones.join(', ')}, ${severity})`;
+          note.textContent = summary ? `${prefix}: ${summary}` : prefix;
+        }
+
+        setScanState(false, lang === 'ka' ? 'სკანირება დასრულდა • AI SCAN' : 'Scan complete • AI SCAN');
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-60');
+        }
+        return;
+      }
+
+      setUnsupportedModeUI(false);
+
+      const targetModel = MODEL_ORDER.includes(rawDetectedModel) ? rawDetectedModel : modelForApi;
       const maxIds = severity === 'minor' ? 2 : severity === 'moderate' ? 6 : 10;
       const byId = new Map(allParts.map(p => [String(p.id), p]));
 
@@ -1126,6 +1172,7 @@
       selectedAddPartId = null;
       const input = document.getElementById('estAddSearch');
       if (input) input.value = '';
+      setUnsupportedModeUI(false);
       renderEstimateCart();
     }
 
@@ -1145,13 +1192,23 @@
       let total = 0;
       listEl.innerHTML = estimateCart.map((p, idx) => {
         total += Number(p.price || 0);
+        const title = lang === 'ka' ? (p.name_ka || p.name_en) : (p.name_en || p.name_ka);
+        const oem = (p.oem || '').trim();
+        const imgUrl = (p.image_url || '').trim() || (oem ? `images/${oem}.jpg` : '');
+        const thumbHtml = imgUrl
+          ? `<img src="${imgUrl}" alt="${title}" loading="lazy" onclick="openLightbox(this.src)" onerror="handleDropdownImgError(this)" class="w-11 h-11 rounded-lg object-contain bg-slate-950 border border-slate-800 shrink-0 cursor-zoom-in" />`
+          : `<div class="w-11 h-11 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-center text-slate-600 text-xs shrink-0">🔧</div>`;
+
         return `
-          <div class="flex items-center justify-between gap-2 bg-slate-900 px-3 py-2 rounded-lg text-xs">
-            <div class="min-w-0">
-              <div class="font-bold text-white truncate">${lang === 'ka' ? (p.name_ka || p.name_en) : (p.name_en || p.name_ka)}</div>
-              <div class="text-slate-400 font-mono">${p.oem || ''}</div>
+          <div class="flex items-center justify-between gap-3 bg-slate-900 px-3 py-2 rounded-lg text-xs">
+            <div class="flex items-center gap-3 min-w-0">
+              ${thumbHtml}
+              <div class="min-w-0">
+                <div class="font-bold text-white truncate">${title}</div>
+                <div class="text-slate-400 font-mono">${oem}</div>
+              </div>
             </div>
-            <div class="flex items-center gap-2 whitespace-nowrap">
+            <div class="flex items-center gap-2 whitespace-nowrap shrink-0">
               <span class="font-bold text-emerald-400">${p.price || 0} ₾</span>
               <button onclick="removeFromEstimate(${idx})" class="text-rose-400 hover:text-rose-300 font-bold">&times;</button>
             </div>
