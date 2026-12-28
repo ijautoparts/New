@@ -235,7 +235,7 @@
 
           <div id="estMissingBox" class="hidden p-3 rounded-lg bg-amber-500/10 border border-amber-500/40 text-xs">
             <div class="font-bold text-amber-300 mb-1.5" data-i18n="estMissingTitle">დამატებით საჭიროა (მარაგში არ არის):</div>
-            <ul id="estMissingList" class="space-y-1 text-amber-100"></ul>
+            <ul id="estMissingList" class="space-y-2 text-amber-100"></ul>
           </div>
 
           <!-- SEARCHABLE EMPTY ADD-PART INPUT -->
@@ -255,8 +255,8 @@
             <button type="button" onclick="addPartToEstimate()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 text-xs font-bold whitespace-nowrap" data-i18n="estAddBtn">+ ნაწილის დამატება</button>
           </div>
 
-          <div id="estUnsupportedBadge" class="hidden p-3 rounded-xl bg-slate-900 border border-amber-500/40 text-xs font-bold text-amber-300">
-            სხვა მოდელი — მარაგში არ გვაქვს (მხოლოდ უფასო AI შეფასება)
+          <div id="estUnsupportedBadge" class="hidden p-3.5 rounded-xl bg-rose-500/15 border-2 border-rose-500/60 text-sm font-extrabold text-rose-300 text-center">
+            ⚠️ ეს მოდელი ჩვენს მარაგში არ არის (შეკვეთა გამორთულია). ეს ფუნქცია მხოლოდ უფასო AI დაზიანების შეფასებისთვისაა.
           </div>
 
           <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
@@ -456,11 +456,11 @@
         estPhoto: 'Photos (1–3 files, max 5MB)',
         estRunBtn: 'Estimate',
         estCartTitle: 'Selected Parts Cart',
-        estMissingTitle: 'Also needed (Out of stock):',
+        estMissingTitle: 'Estimated damage list & approx. market prices (Out of stock):',
         estAddBtn: '+ Add Part',
         estAddPlaceholder: 'Search and add the desired part from the list...',
         estTotalLabel: 'Total Price:',
-        unsupportedBadge: 'Other model — not in stock (free AI estimate only)',
+        unsupportedBadge: '⚠️ This model is not in our stock (ordering is disabled). This feature is for free AI damage estimation only.',
         srvTitle: 'IJ Auto Service — Lisi Lake (#56)',
         srvDesc: 'Professional maintenance, diagnostics, and installation of parts purchased at our store.',
         srv1: 'Suspension Repair', srv1d: 'Full chassis diagnostics and suspension component replacement.',
@@ -486,11 +486,11 @@
         estPhoto: 'ფოტოები (1–3 ცალი, მაქს. 5MB)',
         estRunBtn: 'შეფასება',
         estCartTitle: 'ნაწილების კალათა',
-        estMissingTitle: 'დამატებით საჭიროა (მარაგში არ არის):',
+        estMissingTitle: 'სავარაუდო დაზიანებული ნაწილები და საბაზრო ფასები (მარაგში არ არის):',
         estAddBtn: '+ ნაწილის დამატება',
         estAddPlaceholder: 'მოძებნე და დაამატე სასურველი ნაწილი ჩამონათვალიდან...',
         estTotalLabel: 'ჯამური ფასი:',
-        unsupportedBadge: 'სხვა მოდელი — მარაგში არ გვაქვს (მხოლოდ უფასო AI შეფასება)',
+        unsupportedBadge: '⚠️ ეს მოდელი ჩვენს მარაგში არ არის (შეკვეთა გამორთულია). ეს ფუნქცია მხოლოდ უფასო AI დაზიანების შეფასებისთვისაა.',
         srvTitle: 'IJ ავტოსერვისი — ლისის ტბა (#56)',
         srvDesc: 'სავალი ნაწილის შეკეთება, დიაგნოსტიკა, ზეთის შეცვლა და ჩვენთან ნაყიდი ნაწილების მონტაჟი.',
         srv1: 'სავალი ნაწილის შეკეთება', srv1d: 'სავალი ნაწილის სრული შემოწმება და შეცვლა.',
@@ -795,6 +795,7 @@
       });
       const addInput = document.getElementById('estAddSearch');
       if (addInput) addInput.placeholder = i18n[lang].estAddPlaceholder;
+      setUnsupportedModeUI(!document.getElementById('estUnsupportedBadge')?.classList.contains('hidden'));
       renderParts();
       renderEstimateCart();
     }
@@ -1000,16 +1001,13 @@
       }
 
       const rawDetectedModel = (aiResult?.detected_model || '').trim();
+      const hasExplicitStockModel = MODEL_ORDER.includes(rawDetectedModel);
       const rawNote = `${aiResult?.note_ka || ''} ${aiResult?.note_en || ''}`.toLowerCase();
-      const isExplicitlyOtherCar = /არ არის სიაში|არ არის მარაგში|not in (the )?list|not in catalog|toyota|camry|prius|rav4|corolla|bmw|mercedes|hyundai|kia|honda|mazda|nissan|audi|volkswagen|lexus|subaru|chevrolet|opel|volvo|porsche/i.test(
+      const isExplicitlyOtherCar = !hasExplicitStockModel && /არ არის სიაში|არ არის მარაგში|not in (the )?list|not in catalog|toyota|camry|prius|rav4|corolla|bmw|mercedes|hyundai|kia|honda|mazda|nissan|audi|volkswagen|lexus|subaru|chevrolet|opel|volvo|porsche/i.test(
         `${rawDetectedModel} ${rawNote}`
       );
 
-      const isSupportedModel = !isExplicitlyOtherCar && (
-        rawDetectedModel
-          ? MODEL_ORDER.includes(rawDetectedModel)
-          : MODEL_ORDER.includes(modelForApi)
-      );
+      const isSupportedModel = hasExplicitStockModel || (!rawDetectedModel && MODEL_ORDER.includes(modelForApi) && !isExplicitlyOtherCar);
 
       const severity = ['minor', 'moderate', 'severe'].includes(aiResult?.severity)
         ? aiResult.severity
@@ -1021,18 +1019,63 @@
 
       if (!isSupportedModel) {
         estimateCart = [];
-        estimateMissingParts = Array.isArray(aiResult?.missing_parts) ? aiResult.missing_parts : [];
+        const rawMissing = Array.isArray(aiResult?.missing_parts) ? aiResult.missing_parts : [];
+
+        const marketEstimateByZone = {
+          front: [
+            { name_ka: '1. წინა ბამპერი (გარსი)', name_en: '1. Front bumper cover', price_est: '150 – 250 ₾', note_ka: 'ახალი არაორიგინალი (შეუღებავი)', note_en: 'New aftermarket (unpainted)' },
+            { name_ka: '2. წინა ფარი', name_en: '2. Headlight', price_est: '250 – 450 ₾', note_ka: 'ჰალოგენი/LED ტიპის მიხედვით', note_en: 'Depends on halogen/LED' },
+            { name_ka: '3. წინა კრილო', name_en: '3. Front fender', price_est: '180 – 280 ₾', note_ka: 'ახალი არაორიგინალი', note_en: 'New aftermarket' },
+            { name_ka: '4. კაპოტი', name_en: '4. Hood', price_est: '350 – 550 ₾', note_ka: 'ალუმინი/თუნუქი', note_en: 'Aluminum/steel aftermarket' },
+            { name_ka: '5. წინა ცხაურა (აბლიცოვკა)', name_en: '5. Upper & lower grille', price_est: '120 – 220 ₾', note_ka: 'ზედა-ქვედა ბადე და კანტები', note_en: 'Upper/lower grille & trim' },
+            { name_ka: '6. სანისლე ფარი და ჩარჩო', name_en: '6. Fog light / bezel', price_est: '80 – 150 ₾', note_ka: '', note_en: '' },
+            { name_ka: '7. ბამპერის სამაგრები და პოდკრილნიკი', name_en: '7. Bumper brackets & liner', price_est: '70 – 140 ₾', note_ka: 'მხარის სამაგრები', note_en: 'Side brackets' },
+            { name_ka: '8. წინა ბამპერის ბალკა', name_en: '8. Reinforcement bar', price_est: '150 – 250 ₾', note_ka: 'დაზიანების შემთხვევაში', note_en: 'If bent/damaged' }
+          ],
+          rear: [
+            { name_ka: '1. უკანა ბამპერი (გარსი)', name_en: '1. Rear bumper cover', price_est: '150 – 260 ₾', note_ka: 'ახალი არაორიგინალი', note_en: 'New aftermarket' },
+            { name_ka: '2. უკანა ფარი (სტოპი)', name_en: '2. Taillight', price_est: '200 – 420 ₾', note_ka: 'LED/ჰალოგენის მიხედვით', note_en: 'Depends on LED/halogen' },
+            { name_ka: '3. საბარგულის ხუფი', name_en: '3. Trunk lid', price_est: '350 – 600 ₾', note_ka: 'მდგომარეობის მიხედვით', note_en: 'Condition dependent' },
+            { name_ka: '4. უკანა დიფუზორი / კანტი', name_en: '4. Rear diffuser / trim', price_est: '90 – 180 ₾', note_ka: '', note_en: '' },
+            { name_ka: '5. უკანა ბამპერის ბალკა', name_en: '5. Rear reinforcement bar', price_est: '140 – 240 ₾', note_ka: 'დაზიანების შემთხვევაში', note_en: 'If bent/damaged' }
+          ],
+          side: [
+            { name_ka: '1. კარი (წინა/უკანა)', name_en: '1. Door (front/rear)', price_est: '300 – 550 ₾', note_ka: 'დაშლილები/არაორიგინალი', note_en: 'Used/aftermarket' },
+            { name_ka: '2. კრილო', name_en: '2. Fender', price_est: '180 – 280 ₾', note_ka: 'ახალი არაორიგინალი', note_en: 'New aftermarket' },
+            { name_ka: '3. გვერდითი სარკე', name_en: '3. Side mirror', price_est: '120 – 260 ₾', note_ka: 'კამერის/ფუნქციების მიხედვით', note_en: 'Depends on options' },
+            { name_ka: '4. ზღურბლი / მოლდინგი', name_en: '4. Rocker panel / molding', price_est: '90 – 190 ₾', note_ka: '', note_en: '' }
+          ]
+        };
+
+        const z = String(zones[0] || 'front').toLowerCase();
+        const defaultList = z.includes('rear')
+          ? marketEstimateByZone.rear
+          : (z.includes('left') || z.includes('right') || z.includes('side'))
+            ? marketEstimateByZone.side
+            : marketEstimateByZone.front;
+
+        if (rawMissing.length > 0) {
+          estimateMissingParts = rawMissing.map((m, idx) => ({
+            name_ka: `${idx + 1}. ${(m.name_ka || m.name_en || '').trim()}`,
+            name_en: `${idx + 1}. ${(m.name_en || m.name_ka || '').trim()}`,
+            price_est: m.price_est || '',
+            note_ka: m.note_ka || '',
+            note_en: m.note_en || ''
+          })).filter(m => m.name_ka || m.name_en);
+        } else {
+          estimateMissingParts = defaultList;
+        }
+
         setUnsupportedModeUI(true);
         renderEstimateCart();
 
         if (note) {
           note.classList.remove('hidden');
-          const displayModel = rawDetectedModel || (lang === 'ka' ? 'სხვა მოდელი' : 'Other model');
           const summary = lang === 'ka' ? aiResult?.note_ka : aiResult?.note_en;
           const prefix = lang === 'ka'
-            ? `AI ექსპერტის შეფასება (${displayModel}, ${zones.join(', ')}, ${severity})`
-            : `AI Expert Scan (${displayModel}, ${zones.join(', ')}, ${severity})`;
-          note.textContent = summary ? `${prefix}: ${summary}` : prefix;
+            ? `AI დაზიანების შეფასება (${severity}) — სავარაუდო საბაზრო ფასები:`
+            : `AI Damage Estimate (${severity}) — approx. market prices:`;
+          note.textContent = summary ? `${prefix} ${summary}` : prefix;
         }
 
         setScanState(false, lang === 'ka' ? 'სკანირება დასრულდა • AI SCAN' : 'Scan complete • AI SCAN');
@@ -1045,7 +1088,7 @@
 
       setUnsupportedModeUI(false);
 
-      const targetModel = MODEL_ORDER.includes(rawDetectedModel) ? rawDetectedModel : modelForApi;
+      const targetModel = hasExplicitStockModel ? rawDetectedModel : modelForApi;
       const maxIds = severity === 'minor' ? 2 : severity === 'moderate' ? 6 : 10;
       const byId = new Map(allParts.map(p => [String(p.id), p]));
 
@@ -1229,7 +1272,16 @@
           const outText = lang === 'ka' ? 'მარაგში არ არის' : 'Out of stock';
           missingList.innerHTML = estimateMissingParts.map(m => {
             const label = lang === 'ka' ? (m.name_ka || m.name_en) : (m.name_en || m.name_ka);
-            return `<li>• ${label} — <span class="text-amber-300 font-semibold">${outText}</span></li>`;
+            const extraNote = lang === 'ka' ? (m.note_ka || m.note_en || '') : (m.note_en || m.note_ka || '');
+            const priceBadge = m.price_est ? `<span class="text-emerald-300 font-bold whitespace-nowrap">${m.price_est}</span>` : '';
+            const noteSpan = extraNote ? `<div class="text-[10px] text-slate-400">${extraNote}</div>` : '';
+            return `<li class="flex items-start justify-between gap-3 border-b border-amber-500/20 pb-1.5">
+              <div>
+                <div class="font-semibold text-amber-100">${label}</div>
+                ${noteSpan}
+              </div>
+              ${priceBadge || `<span class="text-amber-300 font-semibold whitespace-nowrap">${outText}</span>`}
+            </li>`;
           }).join('');
         } else {
           missingBox.classList.add('hidden');
