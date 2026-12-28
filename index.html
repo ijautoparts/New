@@ -1000,9 +1000,16 @@
       }
 
       const rawDetectedModel = (aiResult?.detected_model || '').trim();
-      const isSupportedModel = rawDetectedModel
-        ? MODEL_ORDER.includes(rawDetectedModel)
-        : MODEL_ORDER.includes(modelForApi);
+      const rawNote = `${aiResult?.note_ka || ''} ${aiResult?.note_en || ''}`.toLowerCase();
+      const isExplicitlyOtherCar = /არ არის სიაში|არ არის მარაგში|not in (the )?list|not in catalog|toyota|camry|prius|rav4|corolla|bmw|mercedes|hyundai|kia|honda|mazda|nissan|audi|volkswagen|lexus|subaru|chevrolet|opel|volvo|porsche/i.test(
+        `${rawDetectedModel} ${rawNote}`
+      );
+
+      const isSupportedModel = !isExplicitlyOtherCar && (
+        rawDetectedModel
+          ? MODEL_ORDER.includes(rawDetectedModel)
+          : MODEL_ORDER.includes(modelForApi)
+      );
 
       const severity = ['minor', 'moderate', 'severe'].includes(aiResult?.severity)
         ? aiResult.severity
