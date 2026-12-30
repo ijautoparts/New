@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IJAUTOPARTS.GE — Auto Parts & Service Tbilisi | Tesla, Ford Fusion, Mach-E</title>
-  <meta name="description" content="Tesla Model 3, Highland, Model Y, Ford Mustang Mach-E ve Ford Fusion için yeni aftermarket/OEM yedek parçalar, süspansiyon tamiri, bilgisayarlı arıza tespiti ve yağ değişimi. Lisi Gölü, Leo Kvachadze #56, Tiflis." />
-  <meta name="keywords" content="ijautoparts, ij autoservice, ტესლა მოდელ 3 ნაწილები, tesla model 3 highland parts tbilisi, ford fusion parts tbilisi, ფორდ ფიუჟენის ნაწილები, ავტოსერვისი ლისზე, სავალი ნაწილის შეკეთება, კომპიუტერული დიაგნოსტიკა, ზეთის შეცვლა" />
+  <title>IJAUTOPARTS.GE — ტესლა მოდელ 3 ნაწილები, ფარი, ბამპერი | თბილისი</title>
+  <meta name="description" content="Tesla Model 3, Highland, Model Y, Ford Mustang Mach-E და Ford Fusion ნაწილები, ფარები, ბამპერები, სავალი ნაწილის შეკეთება, დიაგნოსტიკა და ზეთის შეცვლა თბილისში. ლისის ტბა, ლ. კვაჭაძის #56." />
+  <meta name="keywords" content="ijautoparts, ij autoservice, ტესლა მოდელ 3 ნაწილები, ტესლა მოდელ 3 ფარის ფასი, tesla model 3 highland parts tbilisi, ford fusion parts tbilisi, ფორდ ფიუჟენის ნაწილები, ავტოსერვისი ლისზე, სავალი ნაწილის შეკეთება, კომპიუტერული დიაგნოსტიკა, ზეთის შეცვლა" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://ijautoparts.ge/" />
 
   <!-- Facebook / WhatsApp / TikTok Paylaşım Önizlemesi -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://ijautoparts.ge/" />
-  <meta property="og:title" content="IJAUTOPARTS.GE — Auto Parts & Service Tbilisi" />
-  <meta property="og:description" content="Tesla Model 3 / Y / Highland, Ford Fusion & Mach-E yedek parçalar ve oto servis. Leo Kvachadze #56, Lisi Gölü, Tiflis." />
-  <meta property="og:image" content="https://ijautoparts.ge/netlify/functions/logo.png.jpg" />
+  <meta property="og:title" content="IJAUTOPARTS.GE — ტესლა მოდელ 3 ნაწილები და ავტოსერვისი | თბილისი" />
+  <meta property="og:description" content="Tesla Model 3 / Y / Highland, Ford Fusion & Mach-E ნაწილები და ავტოსერვისი. ლისის ტბა, ლ. კვაჭაძის #56, თბილისი." />
+  <meta property="og:image" content="https://ijautoparts.ge/images/logo.jpg" />
 
   <!-- Google Haritalar & Yerel İşletme (Schema.org) -->
   <script type="application/ld+json">
@@ -22,8 +22,8 @@
     "@context": "https://schema.org",
     "@type": "AutoRepair",
     "name": "IJ Autoparts & Autoservice",
-    "image": "https://ijautoparts.ge/netlify/functions/logo.png.jpg",
-    "url": "https://ijautoparts.ge",
+    "image": "https://ijautoparts.ge/images/logo.jpg",
+    "url": "https://ijautoparts.ge/",
     "telephone": "+995557664680",
     "address": {
       "@type": "PostalAddress",
@@ -38,7 +38,7 @@
   }
   </script>
 
-  <!-- Google'da Modeller & Ana Parça Kategorileri için Görünmez SEO Verisi -->
+  <!-- Google'da Modeller & Ana Parça Kategorileri için SEO Verisi -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -124,8 +124,8 @@
   <!-- HEADER -->
   <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur border-b border-slate-800">
     <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
-      <div onclick="resetToHome()" class="flex items-center gap-3 cursor-pointer group select-none" title="Home / მთავარი">
-        <img src="netlify/functions/logo.png.jpg" alt="IJAUTOPARTS.GE Logo" onclick="event.stopPropagation(); openLightbox(this.src)" class="w-10 h-10 rounded-xl object-contain cursor-zoom-in">
+      <div onclick="hardResetSite()" class="flex items-center gap-3 cursor-pointer group select-none" title="Hard Reset / განახლება">
+        <img src="images/logo.jpg" alt="IJAUTOPARTS.GE Logo" class="w-10 h-10 rounded-xl object-contain">
         <div>
           <h1 class="font-extrabold text-xl tracking-tight text-white">IJAUTOPARTS<span class="text-blue-500">.GE</span></h1>
           <p class="text-xs text-slate-400" data-i18n="subtitle">თბილისი • ლისის ტბა, ლ. კვაჭაძის #56</p>
@@ -773,6 +773,19 @@
       switchTab('catalog');
       renderParts();
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function hardResetSite() {
+      resetToHome();
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+      } catch (e) {}
+      const url = new URL(window.location.href);
+      url.searchParams.set('v', String(Date.now()));
+      window.location.replace(url.toString());
     }
 
     function switchTab(tab) {
