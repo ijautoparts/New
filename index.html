@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tesla Model 3 ფარის ფასი, ბამპერი, შიტოკი, კაპოტი | IJAUTOPARTS.GE თბილისი</title>
-  <meta name="description" content="Tesla Model 3 ფარის ფასი და ავტონაწილები თბილისში: ბამპერი, შიტოკი, ფარი, სალასკა, ბალკა, კაპოტი, კრილო, ბადკრილნიკი, სენსორი, სტოპი, დიფუზორი. ლისის ტბა, ლ. კვაჭაძის #56, +995 557 664 680." />
+  <title>IJ Autoparts — Tesla Model 3, Y და Ford Fusion ნაწილები თბილისში</title>
+  <meta name="description" content="ახალი, უმაღლესი ხარისხის არაორიგინალი ნაწილები Tesla Model 3 (2018-2026, Highland), Model Y და Ford Fusion-ისთვის თბილისში. ფარები, ბამპერები, კრილოები და სავალი ნაწილები ადგილზე ლისის ტბასთან (ლეო კვაჭაძის #56, +995 557 664 680)." />
   <meta name="keywords" content="ijautoparts, ij autoservice, ტესლა მოდელ 3 ნაწილები, ტესლა მოდელ 3 ფარის ფასი, ბამპერი, შიტოკი, ფარი, სალასკა, ბალკა, კაპოტი, კრილო, ბადკრილნიკი, სენსორი, tesla model 3 highland parts tbilisi, ford fusion parts tbilisi, ფორდ ფიუჟენის ნაწილები, ავტოსერვისი ლისზე" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://ijautoparts.ge/" />
@@ -169,7 +169,7 @@
         <div id="searchDropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 z-50 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-h-80 overflow-y-auto divide-y divide-slate-800"></div>
       </div>
 
-      <select id="modelFilter" onchange="renderParts()" class="bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm">
+      <select id="modelFilter" onchange="syncModelCardsFromSelect(); renderParts();" class="bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm">
         <option value="ALL">All Models / ყველა მოდელი</option>
         <option value="Tesla Model 3 Highland (2023-2026)">Tesla Model 3 Highland (2023-2026)</option>
         <option value="Tesla Model 3 (2018-2023)">Tesla Model 3 (2018-2023)</option>
@@ -184,17 +184,69 @@
       </select>
     </div>
 
-    <!-- DAMAGE PHOTO ESTIMATOR (1-3 PHOTOS, AUTO MODEL, AI SCAN ANIMATION) -->
-    <div class="mb-8 bg-slate-900/80 border border-blue-500/30 rounded-2xl p-4 sm:p-5">
-      <div class="flex flex-wrap items-center justify-between gap-3 cursor-pointer" onclick="toggleEstimator()">
-        <div>
-          <h2 class="font-bold text-base sm:text-lg text-white flex items-center gap-2">
-            <span>🧮</span>
-            <span data-i18n="estTitle">დაზიანების კალკულატორი და შეფასება (1–3 ფოტო)</span>
-          </h2>
-          <p class="text-xs text-slate-400 mt-0.5" data-i18n="estDesc">აირჩიეთ მოდელი ან დატოვეთ ავტომატური, ატვირთეთ ფოტოები და შეადგინეთ ზუსტი კალათა.</p>
+    <!-- QUICK VISUAL MODEL SELECTOR CARDS -->
+    <div id="modelCardsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+      <button type="button" onclick="selectVisualModel('ALL')" data-model-card="ALL" class="model-card group relative overflow-hidden rounded-2xl border-2 border-blue-500 bg-slate-900 text-left transition hover:border-blue-400">
+        <div class="h-20 bg-gradient-to-br from-blue-900/60 to-slate-950 flex items-center justify-center text-2xl font-extrabold text-blue-300">ALL</div>
+        <div class="p-2 text-[11px] font-bold text-white truncate text-center" data-i18n="allModelsCard">ყველა მოდელი</div>
+      </button>
+
+      <button type="button" onclick="selectVisualModel('Tesla Model 3 Highland (2023-2026)')" data-model-card="Tesla Model 3 Highland (2023-2026)" class="model-card group relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 text-left transition hover:border-blue-500">
+        <div class="h-20 bg-slate-950 overflow-hidden flex items-center justify-center">
+          <img src="images/cars/model3-highland.jpg" alt="Tesla Model 3 Highland" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" class="w-full h-full object-cover group-hover:scale-105 transition" />
+          <span class="hidden text-xs font-bold text-slate-500">Highland</span>
         </div>
-        <button type="button" id="estToggleBtn" class="px-4 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-xs font-bold transition" data-i18n="estOpen">გახსნა</button>
+        <div class="p-2 text-[11px] font-bold text-white truncate text-center">Model 3 Highland</div>
+      </button>
+
+      <button type="button" onclick="selectVisualModel('Tesla Model 3 (2018-2023)')" data-model-card="Tesla Model 3 (2018-2023)" class="model-card group relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 text-left transition hover:border-blue-500">
+        <div class="h-20 bg-slate-950 overflow-hidden flex items-center justify-center">
+          <img src="images/cars/model3.jpg" alt="Tesla Model 3" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" class="w-full h-full object-cover group-hover:scale-105 transition" />
+          <span class="hidden text-xs font-bold text-slate-500">Model 3</span>
+        </div>
+        <div class="p-2 text-[11px] font-bold text-white truncate text-center">Model 3 (18–23)</div>
+      </button>
+
+      <button type="button" onclick="selectVisualModel('Tesla Model Y')" data-model-card="Tesla Model Y" class="model-card group relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 text-left transition hover:border-blue-500">
+        <div class="h-20 bg-slate-950 overflow-hidden flex items-center justify-center">
+          <img src="images/cars/modely.jpg" alt="Tesla Model Y" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" class="w-full h-full object-cover group-hover:scale-105 transition" />
+          <span class="hidden text-xs font-bold text-slate-500">Model Y</span>
+        </div>
+        <div class="p-2 text-[11px] font-bold text-white truncate text-center">Tesla Model Y</div>
+      </button>
+
+      <button type="button" onclick="selectVisualModel('Ford Mustang Mach-E')" data-model-card="Ford Mustang Mach-E" class="model-card group relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 text-left transition hover:border-blue-500">
+        <div class="h-20 bg-slate-950 overflow-hidden flex items-center justify-center">
+          <img src="images/cars/mache.jpg" alt="Ford Mustang Mach-E" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" class="w-full h-full object-cover group-hover:scale-105 transition" />
+          <span class="hidden text-xs font-bold text-slate-500">Mach-E</span>
+        </div>
+        <div class="p-2 text-[11px] font-bold text-white truncate text-center">Mustang Mach-E</div>
+      </button>
+
+      <button type="button" onclick="selectVisualModel('Ford Fusion')" data-model-card="Ford Fusion" class="model-card group relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 text-left transition hover:border-blue-500">
+        <div class="h-20 bg-slate-950 overflow-hidden flex items-center justify-center">
+          <img src="images/cars/fusion.jpg" alt="Ford Fusion" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" class="w-full h-full object-cover group-hover:scale-105 transition" />
+          <span class="hidden text-xs font-bold text-slate-500">Fusion</span>
+        </div>
+        <div class="p-2 text-[11px] font-bold text-white truncate text-center">Ford Fusion</div>
+      </button>
+    </div>
+
+    <!-- DAMAGE PHOTO ESTIMATOR (1-3 PHOTOS, AUTO MODEL, AI SCAN ANIMATION) -->
+    <div class="mb-8 bg-gradient-to-r from-slate-900 via-slate-900 to-blue-950/60 border border-sky-500/40 rounded-2xl p-4 sm:p-5 shadow-lg shadow-sky-900/10">
+      <div class="flex flex-wrap items-center justify-between gap-4 cursor-pointer" onclick="toggleEstimator()">
+        <div class="flex items-center gap-4 min-w-0">
+          <!-- Square Robot AI Damage Scanner Logo -->
+          <img src="images/cars/ai-scan.jpg" alt="AI Damage Scan" class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border border-sky-400/50 shadow-lg shadow-sky-500/20 shrink-0" />
+          <div class="min-w-0">
+            <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-300 text-[10px] font-extrabold uppercase tracking-wide mb-1">
+              AI DAMAGE SCAN
+            </div>
+            <h2 class="font-extrabold text-base sm:text-lg text-white leading-tight" data-i18n="estTitle">დაზიანების კალკულატორი და შეფასება (1–3 ფოტო)</h2>
+            <p class="text-xs text-slate-300 mt-0.5" data-i18n="estDesc">აირჩიეთ მოდელი ან დატოვეთ ავტომატური, ატვირთეთ ფოტოები და შეადგინეთ ზუსტი კალათა.</p>
+          </div>
+        </div>
+        <button type="button" id="estToggleBtn" class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs sm:text-sm font-extrabold transition shrink-0" data-i18n="estOpen">გახსნა</button>
       </div>
 
       <div id="estimatorBody" class="hidden mt-5 pt-5 border-t border-slate-800 space-y-4">
@@ -360,6 +412,35 @@
     <img id="lightboxImg" src="" alt="Preview" class="max-w-full max-h-[90vh] rounded-xl object-contain" />
   </div>
 
+  <!-- FLOATING SHOPPING CART BUTTON -->
+  <button type="button" id="floatingCartBtn" onclick="openCartModal()" class="hidden fixed bottom-5 right-5 z-40 px-4 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-2xl shadow-emerald-900/50 flex items-center gap-2 transition">
+    <span>🛒</span>
+    <span id="floatingCartCount">0</span>
+    <span class="hidden sm:inline" data-i18n="cartBtnLabel">კალათა</span>
+    <span id="floatingCartTotal" class="bg-slate-950/40 px-2 py-0.5 rounded-lg text-xs">0 ₾</span>
+  </button>
+
+  <!-- SHOPPING CART MODAL -->
+  <div id="cartModal" onclick="if(event.target===this) closeCartModal()" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[85vh]">
+      <div class="px-5 py-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-white flex items-center gap-2">
+          <span>🛒</span>
+          <span data-i18n="cartModalTitle">შერჩეული ნაწილების კალათა</span>
+        </h3>
+        <button type="button" onclick="closeCartModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold">✕</button>
+      </div>
+      <div id="shopCartItems" class="p-4 space-y-2 overflow-y-auto flex-1"></div>
+      <div class="px-5 py-4 bg-slate-950 border-t border-slate-800 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs text-slate-400" data-i18n="estTotalLabel">ჯამური ფასი:</div>
+          <div id="shopCartTotal" class="text-xl font-extrabold text-white">0 ₾</div>
+        </div>
+        <button type="button" onclick="sendShopCartWhatsApp()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition" data-i18n="orderWa">შეკვეთა WhatsApp-ზე</button>
+      </div>
+    </div>
+  </div>
+
   <!-- FOOTER -->
   <footer class="border-t border-slate-800 bg-slate-950 py-6 text-center text-xs text-slate-400">
     <p class="font-semibold text-slate-300">IJ AUTOPARTS & SERVICE • ლეო კვაჭაძის ქ. #56 (ლისის ტბასთან), თბილისი</p>
@@ -466,12 +547,16 @@
     let estimateMissingParts = [];
     let uploadedImages = [];
     let selectedAddPartId = null;
+    let shopCart = [];
 
     const i18n = {
       en: {
         subtitle: 'Tbilisi • Lisi Lake, L. Kvachadze #56',
         navParts: 'Parts Catalog',
         navService: 'Auto Service',
+        allModelsCard: 'All Models',
+        cartBtnLabel: 'Cart',
+        cartModalTitle: 'Selected Parts Cart',
         inStock: 'In Stock',
         outStock: 'Out of Stock',
         orderWa: 'Order on WhatsApp',
@@ -502,6 +587,9 @@
         subtitle: 'თბილისი • ლისის ტბა, ლ. კვაჭაძის #56',
         navParts: 'ნაწილების კატალოგი',
         navService: 'ავტოსერვისი',
+        allModelsCard: 'ყველა მოდელი',
+        cartBtnLabel: 'კალათა',
+        cartModalTitle: 'შერჩეული ნაწილების კალათა',
         inStock: 'მარაგშია',
         outStock: 'არ არის მარაგში',
         orderWa: 'შეკვეთა WhatsApp-ზე',
@@ -529,6 +617,97 @@
         bookTitle: 'სერვისზე ჩაწერა WhatsApp-ით'
       }
     };
+
+    function syncModelCardsFromSelect() {
+      const modelName = document.getElementById('modelFilter')?.value || 'ALL';
+      document.querySelectorAll('.model-card').forEach(card => {
+        const active = card.getAttribute('data-model-card') === modelName;
+        card.className = active
+          ? 'model-card group relative overflow-hidden rounded-2xl border-2 border-blue-500 bg-slate-900 text-left transition'
+          : 'model-card group relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 text-left transition hover:border-blue-500';
+      });
+    }
+
+    function selectVisualModel(modelName) {
+      document.getElementById('modelFilter').value = modelName;
+      syncModelCardsFromSelect();
+      renderParts();
+      document.getElementById('partsGrid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function addToShopCart(partId) {
+      const part = allParts.find(p => String(p.id) === String(partId));
+      if (!part) return;
+      const existing = shopCart.find(item => String(item.part.id) === String(partId));
+      if (existing) existing.qty += 1;
+      else shopCart.push({ part, qty: 1 });
+      updateShopCartUI();
+    }
+
+    function removeFromShopCart(idx) {
+      shopCart.splice(idx, 1);
+      updateShopCartUI();
+    }
+
+    function updateShopCartUI() {
+      const btn = document.getElementById('floatingCartBtn');
+      const countEl = document.getElementById('floatingCartCount');
+      const totalEl = document.getElementById('floatingCartTotal');
+      const listEl = document.getElementById('shopCartItems');
+      const modalTotalEl = document.getElementById('shopCartTotal');
+
+      const totalQty = shopCart.reduce((s, i) => s + i.qty, 0);
+      const totalPrice = shopCart.reduce((s, i) => s + (Number(i.part.price || 0) * i.qty), 0);
+
+      if (btn) btn.classList.toggle('hidden', totalQty === 0);
+      if (countEl) countEl.textContent = String(totalQty);
+      if (totalEl) totalEl.textContent = `${totalPrice} ₾`;
+      if (modalTotalEl) modalTotalEl.textContent = `${totalPrice} ₾`;
+
+      if (listEl) {
+        if (!shopCart.length) {
+          listEl.innerHTML = `<div class="text-center text-sm text-slate-400 py-8">${lang === 'ka' ? 'კალათა ცარიელია' : 'Cart is empty'}</div>`;
+        } else {
+          listEl.innerHTML = shopCart.map((item, idx) => {
+            const p = item.part;
+            const title = lang === 'ka' ? (p.name_ka || p.name_en) : (p.name_en || p.name_ka);
+            return `
+              <div class="flex items-center justify-between gap-3 bg-slate-950 border border-slate-800 px-3 py-2.5 rounded-xl text-xs">
+                <div class="min-w-0">
+                  <div class="font-bold text-white truncate">${title}</div>
+                  <div class="text-slate-400 font-mono">${p.oem || '-'} • ${item.qty} ც</div>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                  <span class="font-bold text-emerald-400">${Number(p.price || 0) * item.qty} ₾</span>
+                  <button type="button" onclick="removeFromShopCart(${idx})" class="text-rose-400 hover:text-rose-300 font-bold text-base">&times;</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    function openCartModal() {
+      updateShopCartUI();
+      document.getElementById('cartModal')?.classList.remove('hidden');
+    }
+
+    function closeCartModal() {
+      document.getElementById('cartModal')?.classList.add('hidden');
+    }
+
+    function sendShopCartWhatsApp() {
+      if (!shopCart.length) return;
+      const lines = shopCart.map(i => `- ${i.part.name_ka || i.part.name_en} (OEM: ${i.part.oem || '-'}) x${i.qty} = ${Number(i.part.price || 0) * i.qty} ₾`);
+      const total = shopCart.reduce((s, i) => s + (Number(i.part.price || 0) * i.qty), 0);
+      const msg = [
+        'გამარჯობა, მსურს კალათის შეკვეთა:',
+        ...lines,
+        `\nჯამი: ${total} ₾`
+      ].join('\n');
+      window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
 
     const SEARCH_SYNONYMS = {
       'ტესლა': ['tesla'],
@@ -704,6 +883,7 @@
       document.getElementById('modelFilter').value = modelName;
       document.getElementById('searchInput').value = '';
       document.getElementById('searchDropdown').classList.add('hidden');
+      syncModelCardsFromSelect();
       renderParts();
     }
 
@@ -711,6 +891,7 @@
       document.getElementById('modelFilter').value = 'ALL';
       document.getElementById('searchInput').value = partTitle;
       document.getElementById('searchDropdown').classList.add('hidden');
+      syncModelCardsFromSelect();
       renderParts();
     }
 
@@ -731,6 +912,7 @@
       if (e.key === 'Escape') {
         closeMapModal();
         closeLightbox();
+        closeCartModal();
       }
     });
 
@@ -798,6 +980,7 @@
       document.getElementById('modelFilter').value = 'ALL';
       document.getElementById('stockFilter').value = 'ALL';
       document.getElementById('searchDropdown').classList.add('hidden');
+      syncModelCardsFromSelect();
       switchTab('catalog');
       renderParts();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -840,6 +1023,7 @@
       setUnsupportedModeUI(!document.getElementById('estUnsupportedBadge')?.classList.contains('hidden'));
       renderParts();
       renderEstimateCart();
+      updateShopCartUI();
     }
 
     async function loadParts() {
@@ -915,11 +1099,16 @@
               ${oem ? `<p class="text-xs text-slate-400 font-mono mt-1">OEM: ${oem}</p>` : ''}
               ${imgBlock}
             </div>
-            <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
-              <div class="text-lg font-extrabold text-white whitespace-nowrap">${p.price || 0} ₾</div>
-              <a href="https://wa.me/${WHATSAPP_PHONE}?text=${waText}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold whitespace-nowrap transition">
-                ${p.in_stock ? i18n[lang].orderWa : i18n[lang].askWa}
-              </a>
+            <div class="mt-4 pt-3 border-t border-slate-800 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-lg font-extrabold text-white whitespace-nowrap">${p.price || 0} ₾</div>
+                <a href="https://wa.me/${WHATSAPP_PHONE}?text=${waText}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold whitespace-nowrap transition">
+                  ${p.in_stock ? i18n[lang].orderWa : i18n[lang].askWa}
+                </a>
+              </div>
+              <button type="button" onclick="addToShopCart('${String(p.id).replace(/'/g, "\\'")}')" class="w-full py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition">
+                🛒 ${lang === 'ka' ? 'კალათაში დამატება' : 'Add to Cart'}
+              </button>
             </div>
           </div>
         `;
